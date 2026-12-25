@@ -2,6 +2,7 @@ import {
   addDays,
   calculateCycleSummary,
   compareDateStrings,
+  diffInDays,
   episodesOverlap,
   getTodayDateString,
   isValidDateString,
@@ -10,7 +11,6 @@ import {
 import { useMemo, useState } from 'react'
 import { CalendarView } from './components/calendar/CalendarView'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
-import { LogPeriodModal } from './components/dashboard/LogPeriodModal'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
@@ -168,6 +168,13 @@ type SavedPeriodNotice = {
   label: string
 }
 
+type PeriodSelectionState = {
+  mode: 'create' | 'edit'
+  editingRecord: PeriodLogEntry | null
+  draftDates: DateString[]
+  error: string | null
+}
+
 function App() {
   const [todayDate] = useState<DateString>(() => getTodayDateString())
   const [initialLoad] = useState(() => loadTrackerData(todayDate))
@@ -178,11 +185,10 @@ function App() {
     getCalendarMonthFromDate(todayDate),
   )
   const [selectedDate, setSelectedDate] = useState<DateString>(todayDate)
-  const [isLogPeriodOpen, setIsLogPeriodOpen] = useState(false)
-  const [editingPeriodRecord, setEditingPeriodRecord] =
-    useState<PeriodLogEntry | null>(null)
+  const [periodSelection, setPeriodSelection] =
+    useState<PeriodSelectionState | null>(null)
 
-  // Persisted locally via src/lib/storage.ts (schema v2).
+  // Persisted locally via src/lib/storage.ts (schema v4).
   const [periodRecords, setPeriodRecords] = useState<PeriodLogEntry[]>(
     initialLoad.data.periodRecords,
   )
@@ -201,7 +207,6 @@ function App() {
     initialLoad.warning,
   )
   const [storageError, setStorageError] = useState<StorageError | null>(null)
-  const [logPeriodError, setLogPeriodError] = useState<string | null>(null)
   const [savedNotice, setSavedNotice] = useState<SavedPeriodNotice | null>(null)
 
   // Actual historical calculations stay strictly separate from setup preferences.
@@ -300,45 +305,208 @@ function App() {
     return false
   }
 
-  function handleQuickLogPeriod(date?: DateString) {
-    const targetDate =
-      date && isValidDateString(date) ? date : todayDate
+  const blockedSelectionDates = useMemo(() => {
+    if (!periodSelection) return new Set<DateString>()
+    const otherRecords = periodSelection.editingRecord
+      ? periodRecords.filter(
+          (record) =>
+            record.startDate !== periodSelection.editingRecord?.startDate,
+        )
+      : periodRecords
+    return expandEpisodeDates(otherRecords)
+  }, [periodRecords, periodSelection])
 
-    setSelectedDate(targetDate)
+  function handleSelectNav(nextNav: NavId) {
+    setActiveNav(nextNav)
+    if (nextNav !== 'dashboard') {
+      setPeriodSelection(null)
+    }
+  }
 
-    if (compareDateStrings(targetDate, todayDate) > 0) {
-      setSavedNotice(null)
-      setLogPeriodError(
-        `Future dates log nahi kar sakte. Please select ${todayDate} or earlier on the calendar.`,
+  function handleStartLogPeriod() {
+    setSavedNotice(null)
+    setActiveNav('dashboard')
+    setPeriodSelection({
+      mode: 'create',
+      editingRecord: null,
+      draftDates: [],
+      error: null,
+    })
+  }
+
+  function handleStartEditPeriod(record: PeriodLogEntry) {
+    const initialDates = Array.from(expandEpisodeDates([record])).sort(
+      compareDateStrings,
+    )
+    setSavedNotice(null)
+    setVisibleMonth(getCalendarMonthFromDate(record.startDate))
+    setSelectedDate(record.startDate)
+    setActiveNav('dashboard')
+    setPeriodSelection({
+      mode: 'edit',
+      editingRecord: record,
+      draftDates: initialDates,
+      error: null,
+    })
+  }
+
+  function handleToggleSelectionDate(date: DateString) {
+    if (!periodSelection) return
+
+    if (compareDateStrings(date, todayDate) > 0) {
+      setPeriodSelection((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: `Future dates select nahi kar sakte (${todayDate} ya pehle choose karo).`,
+            }
+          : null,
       )
       return
     }
 
-    if (periodRecords.some((record) => record.startDate === targetDate)) {
-      setSavedNotice(null)
-      setLogPeriodError(
-        `${targetDate} par ek period pehle se logged hai. Existing entry Edit ya Delete kar sakti ho.`,
+    if (blockedSelectionDates.has(date)) {
+      setPeriodSelection((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: `${date} ek existing period ka part hai. Koi aur date choose karo ya us period ko Edit Period se update karo.`,
+            }
+          : null,
       )
       return
     }
 
-    const candidate: PeriodLogEntry = { startDate: targetDate }
-    const overlapping = periodRecords.find((record) =>
+    setPeriodSelection((prev) => {
+      if (!prev) return null
+      const exists = prev.draftDates.includes(date)
+      const nextDates = exists
+        ? prev.draftDates.filter((d) => d !== date)
+        : [...prev.draftDates, date].sort(compareDateStrings)
+      return {
+        ...prev,
+        draftDates: nextDates,
+        error: null,
+      }
+    })
+  }
+
+  function handleCancelSelection() {
+    setPeriodSelection(null)
+  }
+
+  function handleSaveSelection() {
+    if (!periodSelection) return
+
+    const sortedDates = [...periodSelection.draftDates].sort(compareDateStrings)
+    if (sortedDates.length === 0) {
+      setPeriodSelection((prev) =>
+        prev
+          ? { ...prev, error: 'Kam se kam ek date calendar par select karo.' }
+          : null,
+      )
+      return
+    }
+
+    const firstDate = sortedDates[0]
+    const lastDate = sortedDates[sortedDates.length - 1]
+
+    if (
+      !isValidDateString(firstDate) ||
+      !isValidDateString(lastDate) ||
+      compareDateStrings(lastDate, todayDate) > 0
+    ) {
+      setPeriodSelection((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: `Future dates select nahi kar sakte (${todayDate} ya pehle choose karo).`,
+            }
+          : null,
+      )
+      return
+    }
+
+    // Require consecutive calendar dates for one period — never silently fill gaps.
+    const expectedCount = diffInDays(firstDate, lastDate) + 1
+    if (expectedCount !== sortedDates.length) {
+      const selectedSet = new Set(sortedDates)
+      const missing: DateString[] = []
+      let cursor = firstDate
+      let guard = 0
+      while (compareDateStrings(cursor, lastDate) <= 0 && guard < 366) {
+        if (!selectedSet.has(cursor)) missing.push(cursor)
+        cursor = addDays(cursor, 1)
+        guard += 1
+      }
+      const gapLabel =
+        missing.length === 1
+          ? missing[0]
+          : `${missing[0]} – ${missing[missing.length - 1]}`
+      setPeriodSelection((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: `Please select consecutive dates for one period (missing: ${gapLabel}).`,
+            }
+          : null,
+      )
+      return
+    }
+
+    const editingRecord = periodSelection.editingRecord
+    const isEditing = periodSelection.mode === 'edit' && editingRecord !== null
+    const candidate: PeriodLogEntry = {
+      startDate: firstDate,
+      ...(sortedDates.length > 1 ? { endDate: lastDate } : {}),
+      ...(editingRecord?.legacyOverallFlow
+        ? { legacyOverallFlow: editingRecord.legacyOverallFlow }
+        : {}),
+    }
+
+    const otherRecords = isEditing
+      ? periodRecords.filter(
+          (record) => record.startDate !== editingRecord.startDate,
+        )
+      : periodRecords
+
+    if (otherRecords.some((record) => record.startDate === firstDate)) {
+      setPeriodSelection((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: `${firstDate} par ek period pehle se logged hai.`,
+            }
+          : null,
+      )
+      return
+    }
+
+    const overlapping = otherRecords.find((record) =>
       episodesOverlap(candidate, record),
     )
     if (overlapping) {
       const range = overlapping.endDate
         ? `${overlapping.startDate} to ${overlapping.endDate}`
         : overlapping.startDate
-      setSavedNotice(null)
-      setLogPeriodError(
-        `${targetDate} existing period (${range}) ke saath overlap ho raha hai.`,
+      setPeriodSelection((prev) =>
+        prev
+          ? {
+              ...prev,
+              error: `Selected dates existing period (${range}) ke saath overlap kar rahi hain.`,
+            }
+          : null,
       )
       return
     }
 
-    setLogPeriodError(null)
-    const nextPeriodRecords = [...periodRecords, candidate]
+    const nextPeriodRecords = isEditing
+      ? periodRecords.map((record) =>
+          record.startDate === editingRecord.startDate ? candidate : record,
+        )
+      : [...periodRecords, candidate]
+
+    // Daily flow, mood, and symptom logs (logsByDate) are preserved untouched.
     setPeriodRecords(nextPeriodRecords)
     const persisted = persistSnapshot(
       nextPeriodRecords,
@@ -346,13 +514,16 @@ function App() {
       cyclePreferences,
     )
 
+    setSelectedDate(firstDate)
+    setPeriodSelection(null)
+
     if (persisted) {
-      const readableDate = FULL_DATE_FORMATTER.format(
-        new Date(parseDateToUtcMs(targetDate)),
-      )
+      const rangeLabel = candidate.endDate
+        ? `${candidate.startDate} – ${candidate.endDate}`
+        : candidate.startDate
       setSavedNotice({
-        action: 'added',
-        label: `${readableDate} (${targetDate})`,
+        action: isEditing ? 'updated' : 'added',
+        label: rangeLabel,
       })
     } else {
       setSavedNotice(null)
@@ -362,139 +533,10 @@ function App() {
   function handleGoToToday() {
     setVisibleMonth(getCalendarMonthFromDate(todayDate))
     setSelectedDate(todayDate)
-    setLogPeriodError(null)
   }
 
   function handleSelectDate(date: DateString) {
     setSelectedDate(date)
-    setLogPeriodError(null)
-  }
-
-  function handleOpenEditPeriodModal(record: PeriodLogEntry) {
-    setLogPeriodError(null)
-    setEditingPeriodRecord(record)
-    setIsLogPeriodOpen(true)
-  }
-
-  function handleClosePeriodModal() {
-    setIsLogPeriodOpen(false)
-    setEditingPeriodRecord(null)
-  }
-
-  function handleSavePeriod(
-    entry: PeriodLogEntry,
-    originalStartDate?: DateString,
-  ): boolean {
-    if (
-      !isValidDateString(entry.startDate) ||
-      compareDateStrings(entry.startDate, todayDate) > 0
-    ) {
-      return false
-    }
-
-    if (
-      entry.endDate !== undefined &&
-      (!isValidDateString(entry.endDate) ||
-        compareDateStrings(entry.endDate, entry.startDate) < 0 ||
-        compareDateStrings(entry.endDate, todayDate) > 0)
-    ) {
-      return false
-    }
-
-    const otherRecords =
-      originalStartDate !== undefined
-        ? periodRecords.filter((record) => record.startDate !== originalStartDate)
-        : periodRecords
-
-    if (
-      originalStartDate !== undefined &&
-      entry.startDate !== originalStartDate &&
-      otherRecords.some((record) => record.startDate === entry.startDate)
-    ) {
-      return false
-    }
-
-    if (otherRecords.some((record) => episodesOverlap(entry, record))) {
-      return false
-    }
-
-    let nextPeriodRecords: PeriodLogEntry[]
-    let action: SavedPeriodNotice['action']
-
-    if (originalStartDate !== undefined) {
-      action = 'updated'
-      nextPeriodRecords = periodRecords.map((record) =>
-        record.startDate === originalStartDate ? entry : record,
-      )
-    } else {
-      action = 'added'
-      nextPeriodRecords = [...periodRecords, entry]
-    }
-
-    setPeriodRecords(nextPeriodRecords)
-    const persisted = persistSnapshot(
-      nextPeriodRecords,
-      logsByDate,
-      cyclePreferences,
-    )
-
-    if (persisted) {
-      const rangeText = entry.endDate
-        ? `${entry.startDate} – ${entry.endDate}`
-        : entry.startDate
-      setSavedNotice({
-        action,
-        label: rangeText,
-      })
-    } else {
-      setSavedNotice(null)
-    }
-
-    return persisted
-  }
-
-  function handleExtendEpisode(
-    targetStartDate: DateString,
-    newEndDate: DateString,
-  ): boolean {
-    if (
-      !isValidDateString(targetStartDate) ||
-      !isValidDateString(newEndDate) ||
-      compareDateStrings(newEndDate, targetStartDate) < 0 ||
-      compareDateStrings(newEndDate, todayDate) > 0
-    ) {
-      return false
-    }
-
-    const nextPeriodRecords = periodRecords.map((record) => {
-      if (record.startDate !== targetStartDate) return record
-
-      const effectiveEnd =
-        record.endDate &&
-        compareDateStrings(record.endDate, newEndDate) > 0
-          ? record.endDate
-          : newEndDate
-
-      return { ...record, endDate: effectiveEnd }
-    })
-
-    setPeriodRecords(nextPeriodRecords)
-    const persisted = persistSnapshot(
-      nextPeriodRecords,
-      logsByDate,
-      cyclePreferences,
-    )
-
-    if (persisted) {
-      setSavedNotice({
-        action: 'extended',
-        label: `${targetStartDate} – ${newEndDate}`,
-      })
-    } else {
-      setSavedNotice(null)
-    }
-
-    return persisted
   }
 
   function handleMergeCloseGroup(group: CloseStartGroup): boolean {
@@ -736,8 +778,7 @@ function App() {
     }
   }
 
-  const isAnyOverlayOpen =
-    isMobileMenuOpen || isCycleSetupOpen || isLogPeriodOpen
+  const isAnyOverlayOpen = isMobileMenuOpen || isCycleSetupOpen
 
   return (
     <div className="min-h-svh bg-canvas text-ink">
@@ -750,11 +791,11 @@ function App() {
 
       <Sidebar
         activeNav={activeNav}
-        onSelectNav={setActiveNav}
+        onSelectNav={handleSelectNav}
         isMobileOpen={isMobileMenuOpen}
         onToggleMobile={() => setIsMobileMenuOpen((open) => !open)}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
-        inertWhenModalOpen={isCycleSetupOpen || isLogPeriodOpen}
+        inertWhenModalOpen={isCycleSetupOpen}
       />
 
       <main
@@ -783,11 +824,11 @@ function App() {
               {activeNav === 'history' && (
                 <button
                   type="button"
-                  onClick={() => setActiveNav('dashboard')}
+                  onClick={handleStartLogPeriod}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-burgundy-700 px-6 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99] sm:w-auto sm:shrink-0"
                 >
                   <PlusIcon className="h-4 w-4" />
-                  <span>Log on Calendar</span>
+                  <span>Log Period</span>
                 </button>
               )}
             </div>
@@ -828,27 +869,6 @@ function App() {
                 type="button"
                 onClick={() => setStorageError(null)}
                 aria-label="Dismiss storage error"
-                className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {/* Direct period-logging validation notice */}
-          {logPeriodError && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blush-300 bg-blush-50 px-4 py-3.5 text-sm text-blush-700"
-            >
-              <div className="flex items-start gap-2.5">
-                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
-                <span>{logPeriodError}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLogPeriodError(null)}
-                aria-label="Dismiss period logging error"
                 className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
               >
                 Dismiss
@@ -944,9 +964,22 @@ function App() {
                 onGoToToday={handleGoToToday}
                 onUpdateDailyLog={handleUpdateDailyLog}
                 onConfirmDailyLogSave={handleConfirmDailyLogSave}
-                onLogPeriodForDate={handleQuickLogPeriod}
-                onEditPeriod={handleOpenEditPeriodModal}
+                onStartLogPeriod={handleStartLogPeriod}
+                onEditPeriod={handleStartEditPeriod}
                 onDeletePeriod={handleDeletePeriod}
+                selectionMode={
+                  periodSelection
+                    ? {
+                        mode: periodSelection.mode,
+                        draftDates: periodSelection.draftDates,
+                        blockedDates: blockedSelectionDates,
+                        error: periodSelection.error,
+                        onToggleDate: handleToggleSelectionDate,
+                        onCancel: handleCancelSelection,
+                        onSave: handleSaveSelection,
+                      }
+                    : null
+                }
               />
             </div>
           ) : activeNav === 'history' ? (
@@ -954,8 +987,8 @@ function App() {
               records={periodRecords}
               logsByDate={logsByDate}
               cycleSummary={cycleSummary}
-              onOpenLogPeriod={() => setActiveNav('dashboard')}
-              onEditRecord={handleOpenEditPeriodModal}
+              onOpenLogPeriod={handleStartLogPeriod}
+              onEditRecord={handleStartEditPeriod}
               onDeleteRecord={handleDeletePeriod}
               onMergeCloseGroup={handleMergeCloseGroup}
             />
@@ -965,9 +998,9 @@ function App() {
               cycleSummary={cycleSummary}
               logsByDate={logsByDate}
               showOvulationEstimates={cyclePreferences.showOvulationEstimates}
-              onOpenLogPeriod={() => setActiveNav('dashboard')}
-              onOpenCalendar={() => setActiveNav('dashboard')}
-              onOpenProfile={() => setActiveNav('profile')}
+              onOpenLogPeriod={handleStartLogPeriod}
+              onOpenCalendar={() => handleSelectNav('dashboard')}
+              onOpenProfile={() => handleSelectNav('profile')}
             />
           ) : activeNav === 'profile' ? (
             <MyProfileCard
@@ -1030,19 +1063,6 @@ function App() {
           onSkip={handleSkipCycleSetup}
           onClose={() => setIsCycleSetupOpen(false)}
           onSave={handleSaveCycleSetup}
-        />
-      )}
-
-      {/* Conditionally mounted strictly when editing an existing period record */}
-      {isLogPeriodOpen && editingPeriodRecord !== null && (
-        <LogPeriodModal
-          defaultDate={selectedDate}
-          todayDate={todayDate}
-          existingRecords={periodRecords}
-          editingRecord={editingPeriodRecord}
-          onClose={handleClosePeriodModal}
-          onSave={handleSavePeriod}
-          onExtendEpisode={handleExtendEpisode}
         />
       )}
     </div>

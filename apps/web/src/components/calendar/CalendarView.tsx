@@ -24,6 +24,16 @@ import { DaisySprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { PlusIcon } from '../ui/Icons'
 
+type CalendarSelectionMode = {
+  mode: 'create' | 'edit'
+  draftDates: readonly DateString[]
+  blockedDates: ReadonlySet<DateString>
+  error: string | null
+  onToggleDate: (date: DateString) => void
+  onCancel: () => void
+  onSave: () => void
+}
+
 type CalendarViewProps = {
   visibleMonth: CalendarMonth
   todayDate: DateString
@@ -45,9 +55,10 @@ type CalendarViewProps = {
     updater: (prev: DailyLogEntry) => DailyLogEntry,
   ) => boolean
   onConfirmDailyLogSave: (date: DateString) => boolean
-  onLogPeriodForDate: (date: DateString) => void
+  onStartLogPeriod: () => void
   onEditPeriod: (record: PeriodLogEntry) => void
   onDeletePeriod: (startDate: DateString) => boolean
+  selectionMode?: CalendarSelectionMode | null
 }
 
 const FULL_SELECTED_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -109,9 +120,10 @@ export function CalendarView({
   onGoToToday,
   onUpdateDailyLog,
   onConfirmDailyLogSave,
-  onLogPeriodForDate,
+  onStartLogPeriod,
   onEditPeriod,
   onDeletePeriod,
+  selectionMode = null,
 }: CalendarViewProps) {
   const [confirmingDeleteStart, setConfirmingDeleteStart] =
     useState<DateString | null>(null)
@@ -193,7 +205,11 @@ export function CalendarView({
               setConfirmingDeleteStart(null)
               onGoToToday()
             }}
-            onLogPeriodForDate={onLogPeriodForDate}
+            onStartLogPeriod={() => {
+              setConfirmingDeleteStart(null)
+              onStartLogPeriod()
+            }}
+            selectionMode={selectionMode}
           />
         </div>
 
@@ -330,14 +346,14 @@ export function CalendarView({
                     ? 'Future date — period start sirf today ya pehle ki dates ke liye log hota hai.'
                     : 'Is date par koi period range logged nahi hai.'}
                 </p>
-                {!isFutureDate && (
+                {!isFutureDate && !selectionMode && (
                   <button
                     type="button"
-                    onClick={() => onLogPeriodForDate(selectedDate)}
+                    onClick={onStartLogPeriod}
                     className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-1.5 text-xs font-semibold text-surface transition hover:bg-burgundy-800"
                   >
                     <PlusIcon className="h-3.5 w-3.5" />
-                    <span>Log period</span>
+                    <span>Log Period</span>
                   </button>
                 )}
               </div>

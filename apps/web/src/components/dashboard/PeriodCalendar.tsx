@@ -1,9 +1,10 @@
 import {
   compareDateStrings,
+  diffInDays,
   formatUtcMsToDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { WEEKDAY_LABELS } from '../../data/mockData'
 import type {
@@ -19,7 +20,17 @@ import type {
 import { Badge } from '../ui/Badge'
 import { DaisySprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
-import { PlusIcon } from '../ui/Icons'
+import { CheckIcon, InfoIcon, PlusIcon } from '../ui/Icons'
+
+type PeriodSelectionModeProps = {
+  mode: 'create' | 'edit'
+  draftDates: readonly DateString[]
+  blockedDates: ReadonlySet<DateString>
+  error: string | null
+  onToggleDate: (date: DateString) => void
+  onCancel: () => void
+  onSave: () => void
+}
 
 type PeriodCalendarProps = {
   visibleMonth: CalendarMonth
@@ -34,7 +45,8 @@ type PeriodCalendarProps = {
   onPrevMonth: () => void
   onNextMonth: () => void
   onGoToToday: () => void
-  onLogPeriodForDate?: (date: DateString) => void
+  onStartLogPeriod?: () => void
+  selectionMode?: PeriodSelectionModeProps | null
 }
 
 const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -160,7 +172,8 @@ export function PeriodCalendar({
   onPrevMonth,
   onNextMonth,
   onGoToToday,
-  onLogPeriodForDate,
+  onStartLogPeriod,
+  selectionMode = null,
 }: PeriodCalendarProps) {
   const { label, firstWeekdayOffset, dates } = buildMonthDates(visibleMonth)
   const leadingBlanks = Array.from({ length: firstWeekdayOffset })
@@ -172,9 +185,36 @@ export function PeriodCalendar({
   const isViewingCurrentMonth =
     visibleMonth.year === todayParsed.getUTCFullYear() &&
     visibleMonth.monthIndex === todayParsed.getUTCMonth()
-  const isSelectedFuture = compareDateStrings(selectedDate, todayDate) > 0
-  const isSelectedAlreadyPeriod = periodDates.has(selectedDate)
-  const isLogPeriodDisabled = isSelectedFuture || isSelectedAlreadyPeriod
+
+  const isSelecting = selectionMode !== null
+  const draftDateSet = new Set(selectionMode?.draftDates ?? [])
+  const sortedDraftDates = selectionMode?.draftDates ?? []
+  const draftFirstDate = sortedDraftDates[0] ?? null
+  const draftLastDate =
+    sortedDraftDates.length > 0
+      ? sortedDraftDates[sortedDraftDates.length - 1]
+      : null
+  const draftIsConsecutive =
+    draftFirstDate !== null &&
+    draftLastDate !== null &&
+    diffInDays(draftFirstDate, draftLastDate) + 1 === sortedDraftDates.length
+
+  const onCancelRef = useRef(selectionMode?.onCancel)
+  useEffect(() => {
+    onCancelRef.current = selectionMode?.onCancel
+  }, [selectionMode?.onCancel])
+
+  useEffect(() => {
+    if (!isSelecting) return
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCancelRef.current?.()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isSelecting])
 
   const dayButtonRefs = useRef<Map<DateString, HTMLButtonElement>>(new Map())
   const [rovingFocusDate, setRovingFocusDate] = useState<DateString | null>(
@@ -239,54 +279,52 @@ export function PeriodCalendar({
         <div className="flex items-center gap-2.5">
           <DaisySprig className="hidden h-10 w-10 shrink-0 sm:block" />
           <div>
-            <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
-              Period Calendar
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+                Period Calendar
+              </h2>
+              {isSelecting && (
+                <Badge variant="blush">
+                  {selectionMode.mode === 'edit'
+                    ? 'Editing period dates'
+                    : 'Selecting period dates'}
+                </Badge>
+              )}
+            </div>
             <p
               aria-live="polite"
               className="mt-0.5 text-sm text-ink-muted"
             >
-              {label} · Koi bhi date tap karke check-in karo
+              {isSelecting
+                ? `${label} · Tap dates to tick or untick, then Save`
+                : `${label} · Koi bhi date tap karke check-in karo`}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onLogPeriodForDate && (
+          {!isSelecting && onStartLogPeriod && (
             <button
               type="button"
-              onClick={() => onLogPeriodForDate(selectedDate)}
-              disabled={isLogPeriodDisabled}
-              aria-label={
-                isSelectedFuture
-                  ? 'Cannot log a period on a future date'
-                  : isSelectedAlreadyPeriod
-                    ? `Period already logged on ${selectedDate}`
-                    : `Log period start on ${selectedDate}`
-              }
-              title={
-                isSelectedFuture
-                  ? 'Select today or a past date to log a period'
-                  : isSelectedAlreadyPeriod
-                    ? `Period already logged on ${selectedDate}`
-                    : `Log period start on ${selectedDate}`
-              }
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={onStartLogPeriod}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99]"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               <span>Log Period</span>
             </button>
           )}
 
-          <Badge variant="neutral">
-            {estimatedWindow?.fallbackSource === 'preference'
-              ? 'Setup preference'
-              : estimatedWindow?.fallbackSource === 'default'
-                ? 'Default estimate'
-                : estimatedWindow
-                  ? 'Estimated window'
-                  : 'No estimate yet'}
-          </Badge>
+          {!isSelecting && (
+            <Badge variant="neutral">
+              {estimatedWindow?.fallbackSource === 'preference'
+                ? 'Setup preference'
+                : estimatedWindow?.fallbackSource === 'default'
+                  ? 'Default estimate'
+                  : estimatedWindow
+                    ? 'Estimated window'
+                    : 'No estimate yet'}
+            </Badge>
+          )}
 
           <button
             type="button"
@@ -387,29 +425,62 @@ export function PeriodCalendar({
               0 &&
             compareDateStrings(dateString, estimatedFertileWindow.endDate) <= 0
 
+          const isFutureDay = compareDateStrings(dateString, todayDate) > 0
+          const isTickedInDraft = isSelecting && draftDateSet.has(dateString)
+          const isDraftFirst = isTickedInDraft && dateString === draftFirstDate
+          const isDraftLast = isTickedInDraft && dateString === draftLastDate
+          const isBlockedInSelection =
+            isSelecting &&
+            (isFutureDay || selectionMode.blockedDates.has(dateString))
+
           let cellClasses =
             'bg-surface-muted/45 text-ink hover:bg-surface-muted'
 
-          if (status === 'period') {
-            cellClasses =
-              'bg-blush-100/85 text-blush-700 font-semibold hover:bg-blush-200/75'
-            if (periodRole === 'single') {
-              cellClasses += ' border-x-[3px] border-x-blush-600'
-            } else if (periodRole === 'start') {
-              cellClasses += ' border-l-[3px] border-l-blush-600'
-            } else if (periodRole === 'end') {
-              cellClasses += ' border-r-[3px] border-r-blush-600'
+          if (isSelecting) {
+            if (isTickedInDraft) {
+              if (isDraftFirst || isDraftLast) {
+                cellClasses =
+                  'bg-burgundy-700 text-surface font-semibold ring-2 ring-burgundy-700 ring-offset-2 ring-offset-surface hover:bg-burgundy-800'
+              } else {
+                cellClasses =
+                  'bg-dusty-100 text-burgundy-700 font-semibold border border-dusty-300 hover:bg-dusty-200/70'
+              }
+            } else if (isBlockedInSelection) {
+              cellClasses =
+                'bg-surface-muted/35 text-ink-muted/60 opacity-50 cursor-not-allowed'
+            } else if (status === 'estimated') {
+              cellClasses =
+                'border border-dashed border-lavender-300 bg-lavender-50/70 text-plum-700 hover:bg-dusty-50'
+            } else {
+              cellClasses =
+                'bg-surface border border-border-soft text-ink hover:border-dusty-300 hover:bg-dusty-50'
             }
-          } else if (status === 'estimated') {
-            cellClasses =
-              'border border-dashed border-lavender-300 bg-lavender-50 text-plum-700 font-medium hover:bg-lavender-100'
-          }
 
-          if (isSelected) {
-            cellClasses +=
-              ' ring-2 ring-burgundy-700 ring-offset-2 ring-offset-surface'
-          } else if (isToday) {
-            cellClasses += ' ring-2 ring-sage-700 bg-sage-50/80'
+            if (isToday && !isTickedInDraft) {
+              cellClasses += ' ring-2 ring-sage-700'
+            }
+          } else {
+            if (status === 'period') {
+              cellClasses =
+                'bg-blush-100/85 text-blush-700 font-semibold hover:bg-blush-200/75'
+              if (periodRole === 'single') {
+                cellClasses += ' border-x-[3px] border-x-blush-600'
+              } else if (periodRole === 'start') {
+                cellClasses += ' border-l-[3px] border-l-blush-600'
+              } else if (periodRole === 'end') {
+                cellClasses += ' border-r-[3px] border-r-blush-600'
+              }
+            } else if (status === 'estimated') {
+              cellClasses =
+                'border border-dashed border-lavender-300 bg-lavender-50 text-plum-700 font-medium hover:bg-lavender-100'
+            }
+
+            if (isSelected) {
+              cellClasses +=
+                ' ring-2 ring-burgundy-700 ring-offset-2 ring-offset-surface'
+            } else if (isToday) {
+              cellClasses += ' ring-2 ring-sage-700 bg-sage-50/80'
+            }
           }
 
           const ariaParts: string[] = [
@@ -418,41 +489,63 @@ export function PeriodCalendar({
             ),
           ]
           if (isToday) ariaParts.push('today')
-          if (status === 'period' && periodRole) {
-            ariaParts.push(PERIOD_ROLE_ARIA[periodRole])
-          } else if (status === 'estimated') {
-            ariaParts.push(
-              estimatedWindow?.fallbackSource === 'preference'
-                ? 'preference-based starting window'
-                : estimatedWindow?.fallbackSource === 'default'
-                  ? 'default estimate window'
-                  : 'estimated upcoming window',
-            )
-          }
-          if (dailyFlow !== null) {
-            ariaParts.push(FLOW_ARIA_LABELS[dailyFlow])
-          }
-          if (hasMoodLogged) {
-            ariaParts.push('mood logged')
-          }
-          if (symptomCount > 0) {
-            ariaParts.push(
-              `${symptomCount} ${symptomCount === 1 ? 'symptom' : 'symptoms'} logged`,
-            )
-          }
-          if (isEstimatedOvulation) {
-            ariaParts.push('estimated ovulation day, not confirmed')
-          } else if (isEstimatedFertile) {
-            ariaParts.push('estimated fertile window, not confirmed')
+          if (isSelecting) {
+            if (isTickedInDraft) {
+              if (isDraftFirst && isDraftLast) {
+                ariaParts.push('selected period start date')
+              } else if (isDraftFirst) {
+                ariaParts.push('selected period start date')
+              } else if (isDraftLast) {
+                ariaParts.push('selected period end date')
+              } else {
+                ariaParts.push('selected period date')
+              }
+            } else if (isFutureDay) {
+              ariaParts.push('future date, cannot select for period')
+            } else if (selectionMode.blockedDates.has(dateString)) {
+              ariaParts.push('already belongs to another logged period')
+            } else {
+              ariaParts.push('tap to select for period')
+            }
+          } else {
+            if (status === 'period' && periodRole) {
+              ariaParts.push(PERIOD_ROLE_ARIA[periodRole])
+            } else if (status === 'estimated') {
+              ariaParts.push(
+                estimatedWindow?.fallbackSource === 'preference'
+                  ? 'preference-based starting window'
+                  : estimatedWindow?.fallbackSource === 'default'
+                    ? 'default estimate window'
+                    : 'estimated upcoming window',
+              )
+            }
+            if (dailyFlow !== null) {
+              ariaParts.push(FLOW_ARIA_LABELS[dailyFlow])
+            }
+            if (hasMoodLogged) {
+              ariaParts.push('mood logged')
+            }
+            if (symptomCount > 0) {
+              ariaParts.push(
+                `${symptomCount} ${symptomCount === 1 ? 'symptom' : 'symptoms'} logged`,
+              )
+            }
+            if (isEstimatedOvulation) {
+              ariaParts.push('estimated ovulation day, not confirmed')
+            } else if (isEstimatedFertile) {
+              ariaParts.push('estimated fertile window, not confirmed')
+            }
           }
 
           const titleParts: string[] = []
-          if (dailyFlow !== null) titleParts.push(FLOW_ARIA_LABELS[dailyFlow])
-          if (hasMoodLogged) titleParts.push('Mood logged')
-          if (symptomCount > 0) {
-            titleParts.push(
-              `${symptomCount} ${symptomCount === 1 ? 'symptom' : 'symptoms'}`,
-            )
+          if (!isSelecting) {
+            if (dailyFlow !== null) titleParts.push(FLOW_ARIA_LABELS[dailyFlow])
+            if (hasMoodLogged) titleParts.push('Mood logged')
+            if (symptomCount > 0) {
+              titleParts.push(
+                `${symptomCount} ${symptomCount === 1 ? 'symptom' : 'symptoms'}`,
+              )
+            }
           }
 
           return (
@@ -469,18 +562,37 @@ export function PeriodCalendar({
               tabIndex={dateString === activeTabStopDate ? 0 : -1}
               onClick={() => {
                 setRovingFocusDate(dateString)
-                onSelectDate(dateString)
+                if (isSelecting) {
+                  selectionMode.onToggleDate(dateString)
+                } else {
+                  onSelectDate(dateString)
+                }
               }}
               onFocus={() => setRovingFocusDate(dateString)}
               onKeyDown={(event) => handleDayKeyDown(event, index)}
+              aria-disabled={isBlockedInSelection || undefined}
               aria-current={isToday ? 'date' : undefined}
-              aria-pressed={isSelected}
+              aria-pressed={isSelecting ? isTickedInDraft : isSelected}
               aria-label={ariaParts.join(', ')}
               title={titleParts.length > 0 ? titleParts.join(' · ') : undefined}
               className={`relative flex aspect-square min-h-[40px] flex-col items-center justify-center rounded-xl text-xs tabular-nums transition sm:min-h-[44px] sm:rounded-2xl sm:text-sm ${cellClasses}`}
             >
+              {/* Selection mode visible tick/checkmark on every selected date */}
+              {isTickedInDraft && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full ${
+                    isDraftFirst || isDraftLast
+                      ? 'bg-surface text-burgundy-700'
+                      : 'bg-burgundy-700 text-surface'
+                  }`}
+                >
+                  <CheckIcon className="h-2.5 w-2.5" />
+                </span>
+              )}
+
               {/* Top-left diamond marker for logged mood/symptoms */}
-              {hasMoodOrSymptoms && (
+              {!isSelecting && hasMoodOrSymptoms && (
                 <span
                   aria-hidden="true"
                   className="absolute top-1.5 left-1.5 h-1.5 w-1.5 rotate-45 rounded-[1px] bg-plum-600"
@@ -488,7 +600,7 @@ export function PeriodCalendar({
               )}
 
               {/* Top-right marker for estimated fertile / ovulation day */}
-              {isEstimatedFertile && (
+              {!isSelecting && isEstimatedFertile && (
                 <span
                   aria-hidden="true"
                   className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
@@ -499,16 +611,37 @@ export function PeriodCalendar({
                 />
               )}
 
-              <span className={dailyFlow !== null ? '-translate-y-0.5' : ''}>
+              <span
+                className={
+                  isTickedInDraft
+                    ? 'translate-y-0.5'
+                    : dailyFlow !== null
+                      ? '-translate-y-0.5'
+                      : ''
+                }
+              >
                 {dayNumber}
               </span>
 
-              {dailyFlow !== null && (
+              {isTickedInDraft && (isDraftFirst || isDraftLast) && (
+                <span
+                  aria-hidden="true"
+                  className="hidden text-[9px] leading-none font-semibold tracking-wide uppercase sm:inline"
+                >
+                  {isDraftFirst && isDraftLast
+                    ? 'Start'
+                    : isDraftFirst
+                      ? 'Start'
+                      : 'End'}
+                </span>
+              )}
+
+              {!isSelecting && dailyFlow !== null && (
                 <span className="absolute bottom-1.5 flex items-center justify-center">
                   <FlowIndicator flow={dailyFlow} />
                 </span>
               )}
-              {isToday && dailyFlow === null && (
+              {!isSelecting && isToday && dailyFlow === null && (
                 <span
                   aria-hidden="true"
                   className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-sage-700"
@@ -518,6 +651,76 @@ export function PeriodCalendar({
           )
         })}
       </div>
+
+      {/* Period selection mode Cancel / Save action bar directly below calendar */}
+      {isSelecting && (
+        <div
+          role="region"
+          aria-label="Period date selection actions"
+          className="mt-5 space-y-3 rounded-2xl border border-dusty-200 bg-dusty-50/75 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+            {sortedDraftDates.length === 0 ? (
+              <span>
+                Calendar par consecutive dates tap karke select karo (tick
+                lagao).
+              </span>
+            ) : sortedDraftDates.length === 1 && draftFirstDate ? (
+              <span>
+                Selected:{' '}
+                <strong className="font-semibold text-burgundy-700">
+                  Start: {SHORT_TODAY_FORMATTER.format(new Date(parseDateToUtcMs(draftFirstDate)))} ({draftFirstDate})
+                </strong>{' '}
+                · 1 day
+              </span>
+            ) : draftFirstDate && draftLastDate ? (
+              <span>
+                Selected:{' '}
+                <strong className="font-semibold text-burgundy-700">
+                  {SHORT_TODAY_FORMATTER.format(new Date(parseDateToUtcMs(draftFirstDate)))}
+                </strong>{' '}
+                →{' '}
+                <strong className="font-semibold text-burgundy-700">
+                  {SHORT_TODAY_FORMATTER.format(new Date(parseDateToUtcMs(draftLastDate)))}
+                </strong>{' '}
+                ({sortedDraftDates.length} ticked
+                {draftIsConsecutive ? ' · consecutive' : ' · has gap'})
+              </span>
+            ) : null}
+
+            <span className="font-medium text-ink-muted">
+              Press Esc to cancel
+            </span>
+          </div>
+
+          {selectionMode.error && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-blush-300 bg-surface px-3 py-2 text-xs font-medium text-blush-700"
+            >
+              <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{selectionMode.error}</span>
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={selectionMode.onCancel}
+              className="min-h-[42px] rounded-full border border-border-strong bg-surface px-5 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={selectionMode.onSave}
+              className="min-h-[42px] rounded-full bg-burgundy-700 px-6 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99]"
+            >
+              {selectionMode.mode === 'edit' ? 'Save Changes' : 'Save Period'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Legend with distinct shapes and positions (never colour alone) */}
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft pt-4 text-xs text-ink-secondary">
