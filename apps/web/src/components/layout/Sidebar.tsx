@@ -103,14 +103,14 @@ function SidebarContent({
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
                   isActive
-                    ? 'bg-blush-50 text-blush-700 ring-1 ring-blush-200'
+                    ? 'bg-sage-100 text-sage-800 ring-1 ring-sage-300'
                     : 'text-ink-secondary hover:bg-surface-muted/80 hover:text-ink'
                 }`}
               >
                 <NavIcon
                   id={item.id}
                   className={`h-[18px] w-[18px] ${
-                    isActive ? 'text-blush-700' : 'text-ink-muted'
+                    isActive ? 'text-sage-800' : 'text-ink-muted'
                   }`}
                 />
                 <span>{item.label}</span>

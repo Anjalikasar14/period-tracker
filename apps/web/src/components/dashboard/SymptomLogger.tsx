@@ -8,7 +8,7 @@ import type {
   MoodOption,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
-import { ButterBlossom, WavyRule } from '../ui/Botanicals'
+import { WhiteBlossom, WavyRule } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
 
@@ -85,7 +85,7 @@ export function SymptomLogger({
     <Card className="flex h-full flex-col p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <ButterBlossom className="mt-0.5 h-6 w-6 shrink-0" />
+          <WhiteBlossom className="mt-0.5 h-6 w-6 shrink-0" />
           <div>
             <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
               Daily Check-in

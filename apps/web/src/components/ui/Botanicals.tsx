@@ -3,7 +3,7 @@ type BotanicalProps = {
 }
 
 /**
- * Hand-drawn dusty-pink & cream daisy with butter-yellow center and sage leaves.
+ * Hand-drawn white & dusty-pink daisy with subtle center and sage leaves.
  */
 export function DaisySprig({ className = 'h-14 w-14' }: BotanicalProps) {
   return (
@@ -42,11 +42,11 @@ export function DaisySprig({ className = 'h-14 w-14' }: BotanicalProps) {
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
-      {/* Slightly imperfect hand-drawn dusty-pink petals */}
-      <g stroke="#71343B" strokeWidth="1.5" strokeLinejoin="round">
+      {/* Slightly imperfect hand-drawn white & dusty-pink petals */}
+      <g stroke="#71343B" strokeWidth="1.45" strokeLinejoin="round">
         <path
           d="M40 28 C33 19, 32 10, 40 9 C48 10, 46 20, 40 28Z"
-          fill="#E9B5AE"
+          fill="#FFFFFF"
         />
         <path
           d="M42 29 C50 20, 60 20, 61 28 C61 35, 51 35, 42 29Z"
@@ -54,37 +54,37 @@ export function DaisySprig({ className = 'h-14 w-14' }: BotanicalProps) {
         />
         <path
           d="M41 32 C50 37, 54 46, 47 49 C40 52, 36 42, 41 32Z"
-          fill="#E9B5AE"
+          fill="#FFFFFF"
         />
         <path
           d="M38 31 C33 41, 24 46, 19 41 C15 36, 26 29, 38 31Z"
-          fill="#F5DCDA"
+          fill="#E9B5AE"
         />
         <path
           d="M38 28 C29 27, 20 22, 22 15 C24 9, 35 16, 38 28Z"
-          fill="#E9B5AE"
+          fill="#FBF0EE"
         />
       </g>
-      {/* Butter-yellow center with tiny burgundy speckles */}
+      {/* Subtle tiny pale-gold center with berry speckles */}
       <circle
         cx="40"
         cy="29.5"
-        r="7.4"
-        fill="#F2D68E"
+        r="5.6"
+        fill="#EED9A4"
         stroke="#71343B"
-        strokeWidth="1.6"
+        strokeWidth="1.4"
       />
-      <circle cx="38" cy="28" r="1" fill="#71343B" />
-      <circle cx="42.5" cy="29" r="0.9" fill="#71343B" />
-      <circle cx="39.5" cy="32.2" r="0.9" fill="#71343B" />
+      <circle cx="38.4" cy="28.3" r="0.85" fill="#71343B" />
+      <circle cx="41.8" cy="29.2" r="0.8" fill="#71343B" />
+      <circle cx="39.6" cy="31.5" r="0.8" fill="#71343B" />
     </svg>
   )
 }
 
 /**
- * Playful hand-drawn butter-yellow blossom with deep burgundy stamen dots.
+ * Hand-drawn white & blush blossom with dusty-pink center and berry dots.
  */
-export function ButterBlossom({ className = 'h-7 w-7' }: BotanicalProps) {
+export function WhiteBlossom({ className = 'h-7 w-7' }: BotanicalProps) {
   return (
     <svg
       viewBox="0 0 48 48"
@@ -92,44 +92,44 @@ export function ButterBlossom({ className = 'h-7 w-7' }: BotanicalProps) {
       className={`pointer-events-none select-none ${className}`}
       aria-hidden="true"
     >
-      <g stroke="#71343B" strokeWidth="1.4" strokeLinejoin="round">
+      <g stroke="#71343B" strokeWidth="1.35" strokeLinejoin="round">
         <path
           d="M24 21 C19 13, 18 6, 24 6 C30 6, 29 14, 24 21Z"
-          fill="#F2D68E"
+          fill="#FFFFFF"
         />
         <path
           d="M26 22 C33 15, 41 15, 42 21 C43 26, 34 27, 26 22Z"
-          fill="#F9E9BC"
+          fill="#F5DCDA"
         />
         <path
           d="M26 25 C35 28, 39 36, 33 39 C28 42, 24 33, 26 25Z"
-          fill="#F2D68E"
+          fill="#FFFFFF"
         />
         <path
           d="M23 26 C20 35, 13 41, 9 36 C5 32, 13 24, 23 26Z"
-          fill="#F9E9BC"
+          fill="#E9B5AE"
         />
         <path
           d="M22 23 C14 23, 6 19, 8 13 C10 8, 19 14, 22 23Z"
-          fill="#F2D68E"
+          fill="#FBF0EE"
         />
       </g>
       <circle
         cx="24"
         cy="23.5"
-        r="5.2"
+        r="4.5"
         fill="#E9B5AE"
         stroke="#71343B"
-        strokeWidth="1.4"
+        strokeWidth="1.3"
       />
-      <circle cx="22.8" cy="22.6" r="0.8" fill="#71343B" />
-      <circle cx="25.5" cy="23.8" r="0.8" fill="#71343B" />
+      <circle cx="22.8" cy="22.8" r="0.75" fill="#71343B" />
+      <circle cx="25.3" cy="23.9" r="0.75" fill="#71343B" />
     </svg>
   )
 }
 
 /**
- * Slender hand-drawn sage leaf sprig for calm headers and sidebar notes.
+ * Slender hand-drawn sage leaf sprig with dusty-pink bud for calm headers and sidebar notes.
  */
 export function LeafSprig({ className = 'h-9 w-9' }: BotanicalProps) {
   return (
@@ -216,23 +216,23 @@ export function BotanicalCorner({ className = 'h-24 w-28' }: BotanicalProps) {
         strokeWidth="1.2"
         strokeLinejoin="round"
       />
-      {/* Tiny butter blossom */}
+      {/* Tiny white-and-berry blossom */}
       <circle
         cx="99"
         cy="39"
-        r="6.2"
-        fill="#F2D68E"
+        r="5.8"
+        fill="#FFFFFF"
         stroke="#71343B"
         strokeWidth="1.2"
       />
-      <circle cx="99" cy="39" r="1.8" fill="#71343B" />
+      <circle cx="99" cy="39" r="2" fill="#E9B5AE" />
       <circle cx="24" cy="84" r="3" fill="#E9B5AE" opacity="0.85" />
     </svg>
   )
 }
 
 /**
- * Playful trio of hand-drawn flowers for empty states and hero highlights.
+ * Playful trio of hand-drawn white & dusty-pink flowers for empty states.
  */
 export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
   return (
@@ -242,7 +242,7 @@ export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
       className={`pointer-events-none select-none ${className}`}
       aria-hidden="true"
     >
-      {/* Curved stems */}
+      {/* Curved sage stems */}
       <path
         d="M56 80 C55 62, 57 48, 56 34"
         stroke="#4A5D3E"
@@ -276,17 +276,17 @@ export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
         strokeWidth="1.4"
         strokeLinejoin="round"
       />
-      {/* Left butter blossom */}
+      {/* Left white blossom */}
       <g transform="translate(27,36)">
         <g stroke="#71343B" strokeWidth="1.2" strokeLinejoin="round">
-          <ellipse cx="0" cy="-7" rx="4.5" ry="6" fill="#F2D68E" />
+          <ellipse cx="0" cy="-7" rx="4.5" ry="6" fill="#FFFFFF" />
           <ellipse
             cx="7"
             cy="-2"
             rx="4.5"
             ry="6"
             transform="rotate(68 7 -2)"
-            fill="#F9E9BC"
+            fill="#F5DCDA"
           />
           <ellipse
             cx="4"
@@ -294,7 +294,7 @@ export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
             rx="4.5"
             ry="6"
             transform="rotate(140 4 6)"
-            fill="#F2D68E"
+            fill="#FFFFFF"
           />
           <ellipse
             cx="-4"
@@ -302,7 +302,7 @@ export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
             rx="4.5"
             ry="6"
             transform="rotate(-140 -4 6)"
-            fill="#F9E9BC"
+            fill="#FBF0EE"
           />
           <ellipse
             cx="-7"
@@ -310,12 +310,12 @@ export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
             rx="4.5"
             ry="6"
             transform="rotate(-68 -7 -2)"
-            fill="#F2D68E"
+            fill="#FFFFFF"
           />
         </g>
-        <circle cx="0" cy="0" r="3.6" fill="#E9B5AE" stroke="#71343B" strokeWidth="1.2" />
+        <circle cx="0" cy="0" r="3.4" fill="#E9B5AE" stroke="#71343B" strokeWidth="1.2" />
       </g>
-      {/* Right dusty bud */}
+      {/* Right dusty-pink bud */}
       <path
         d="M86 30 C79 34, 78 44, 84 47 C91 45, 93 36, 86 30Z"
         fill="#E9B5AE"
@@ -323,26 +323,27 @@ export function FloralCluster({ className = 'h-20 w-24' }: BotanicalProps) {
         strokeWidth="1.3"
         strokeLinejoin="round"
       />
-      {/* Center dusty-pink daisy */}
+      {/* Center dusty-pink & white daisy */}
       <g transform="translate(56,28)">
-        <g stroke="#71343B" strokeWidth="1.4" strokeLinejoin="round">
-          <path d="M0 -3 C-6 -12, -5 -21, 1 -20 C6 -19, 6 -10, 0 -3Z" fill="#E9B5AE" />
+        <g stroke="#71343B" strokeWidth="1.35" strokeLinejoin="round">
+          <path d="M0 -3 C-6 -12, -5 -21, 1 -20 C6 -19, 6 -10, 0 -3Z" fill="#FFFFFF" />
           <path d="M2 -1 C11 -8, 19 -6, 19 0 C18 6, 10 6, 2 -1Z" fill="#F5DCDA" />
           <path d="M1 2 C9 9, 10 18, 4 19 C-2 20, -3 11, 1 2Z" fill="#E9B5AE" />
-          <path d="M-2 2 C-6 11, -15 15, -18 9 C-20 4, -12 -1, -2 2Z" fill="#F5DCDA" />
-          <path d="M-2 -1 C-11 -2, -19 -8, -16 -14 C-13 -19, -5 -12, -2 -1Z" fill="#E9B5AE" />
+          <path d="M-2 2 C-6 11, -15 15, -18 9 C-20 4, -12 -1, -2 2Z" fill="#FFFFFF" />
+          <path d="M-2 -1 C-11 -2, -19 -8, -16 -14 C-13 -19, -5 -12, -2 -1Z" fill="#F5DCDA" />
         </g>
-        <circle cx="0" cy="0" r="6" fill="#F2D68E" stroke="#71343B" strokeWidth="1.4" />
-        <circle cx="-1.5" cy="-1" r="0.9" fill="#71343B" />
-        <circle cx="2" cy="0.5" r="0.8" fill="#71343B" />
-        <circle cx="-0.5" cy="2.2" r="0.8" fill="#71343B" />
+        {/* Subtle pale-gold center */}
+        <circle cx="0" cy="0" r="4.8" fill="#EED9A4" stroke="#71343B" strokeWidth="1.3" />
+        <circle cx="-1.3" cy="-0.8" r="0.8" fill="#71343B" />
+        <circle cx="1.6" cy="0.4" r="0.75" fill="#71343B" />
+        <circle cx="-0.4" cy="1.9" r="0.75" fill="#71343B" />
       </g>
     </svg>
   )
 }
 
 /**
- * Hand-drawn organic wavy horizontal rule for soft vintage journal separation.
+ * Hand-drawn organic wavy horizontal rule in soft blush-taupe.
  */
 export function WavyRule({ className = 'h-3 w-full' }: BotanicalProps) {
   return (
@@ -355,7 +356,7 @@ export function WavyRule({ className = 'h-3 w-full' }: BotanicalProps) {
     >
       <path
         d="M2 6 C22 1, 42 11, 62 6 C82 1, 102 11, 122 6 C142 1, 162 11, 182 6 C202 1, 222 11, 242 6 C262 1, 282 11, 302 6 C310 4, 315 5, 318 6"
-        stroke="#D8C9AE"
+        stroke="#E1CECA"
         strokeWidth="1.4"
         strokeLinecap="round"
       />

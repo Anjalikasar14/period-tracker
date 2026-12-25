@@ -314,7 +314,7 @@ export function PeriodCalendar({
             cellClasses +=
               ' ring-2 ring-burgundy-700 ring-offset-2 ring-offset-surface'
           } else if (isToday) {
-            cellClasses += ' ring-2 ring-butter-500 bg-butter-50/70'
+            cellClasses += ' ring-2 ring-sage-700 bg-sage-50/80'
           }
 
           const ariaParts: string[] = [
@@ -384,7 +384,7 @@ export function PeriodCalendar({
                   aria-hidden="true"
                   className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
                     isEstimatedOvulation
-                      ? 'bg-butter-500 ring-2 ring-butter-200'
+                      ? 'bg-burgundy-700 ring-2 ring-dusty-200'
                       : 'bg-sage-400'
                   }`}
                 />
@@ -402,7 +402,7 @@ export function PeriodCalendar({
               {isToday && dailyFlow === null && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-butter-500"
+                  className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-sage-700"
                 />
               )}
             </button>
@@ -431,7 +431,7 @@ export function PeriodCalendar({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full border-2 border-butter-500 bg-butter-50" />
+          <span className="h-3 w-3 rounded-full border-2 border-sage-700 bg-sage-50" />
           <span>Today ({todayShortLabel})</span>
         </div>
         <div className="flex items-center gap-2">
@@ -456,7 +456,7 @@ export function PeriodCalendar({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-sage-400" />
             <span>Est. fertile window</span>
-            <span className="h-2 w-2 rounded-full bg-butter-500 ring-2 ring-butter-200" />
+            <span className="h-2 w-2 rounded-full bg-burgundy-700 ring-2 ring-dusty-200" />
             <span>Est. ovulation (not confirmed)</span>
           </div>
         )}

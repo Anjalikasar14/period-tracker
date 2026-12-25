@@ -64,7 +64,7 @@ function getFlowBarClass(flow: FlowLevel): string {
     case 'light':
       return 'bg-dusty-200'
     case 'spotting':
-      return 'bg-butter-300'
+      return 'bg-sage-300'
     case 'none':
       return 'bg-ink/40'
   }
@@ -89,7 +89,7 @@ export function InsightsView({
 
   if (!hasAnyData) {
     return (
-      <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-sage-50/45 to-butter-50/45 p-8 text-center sm:p-12">
+      <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/65 to-sage-50/45 p-8 text-center sm:p-12">
         <div className="mx-auto flex h-24 w-28 items-center justify-center rounded-full border border-dashed border-sage-300 bg-surface/80">
           <FloralCluster className="h-18 w-22" />
         </div>
@@ -199,8 +199,8 @@ export function InsightsView({
           </p>
         </Card>
 
-        <Card className="border-butter-200/80 bg-butter-50/70 p-4 sm:p-5">
-          <p className="text-[11px] font-medium tracking-wider text-butter-800 uppercase">
+        <Card className="border-dusty-200/80 bg-dusty-50/70 p-4 sm:p-5">
+          <p className="text-[11px] font-medium tracking-wider text-burgundy-700 uppercase">
             Periods Logged
           </p>
           <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">

@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { DateString, PeriodLogEntry } from '../../types/tracker'
-import { ButterBlossom } from '../ui/Botanicals'
+import { WhiteBlossom } from '../ui/Botanicals'
 import { CheckIcon, CloseIcon, InfoIcon } from '../ui/Icons'
 
 type LogPeriodModalProps = {
@@ -247,8 +247,8 @@ export function LogPeriodModal({
       <div className="relative z-10 max-h-[90svh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-butter-200 bg-butter-50">
-              <ButterBlossom className="h-7 w-7" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-dusty-200 bg-dusty-50">
+              <WhiteBlossom className="h-7 w-7" />
             </div>
             <div>
               <h2
@@ -340,8 +340,8 @@ export function LogPeriodModal({
           </div>
         ) : closeCandidate ? (
           <div className="mt-6 space-y-4">
-            <div className="flex items-start gap-3 rounded-2xl border border-butter-200 bg-butter-50/85 p-4">
-              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-butter-800" />
+            <div className="flex items-start gap-3 rounded-2xl border border-sage-300 bg-sage-50 p-4">
+              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-sage-700" />
               <div className="space-y-1.5 text-sm leading-relaxed text-ink-secondary">
                 <p className="font-semibold text-burgundy-700">
                   Ye dates kaafi close hain

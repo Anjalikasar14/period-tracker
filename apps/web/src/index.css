@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  /* Vintage Botanical Wellness Journal palette */
-  --color-canvas: #faf2df;
-  --color-surface: #fffbf0;
-  --color-surface-muted: #f1e8d2;
-  --color-border-soft: #e3d7bc;
-  --color-border-strong: #cebfa0;
+  /* Cool Botanical Floral palette: Sage Green + Deep Berry + Dusty Pink + Soft White */
+  --color-canvas: #fff9f7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fbf0ee;
+  --color-border-soft: #eddcd8;
+  --color-border-strong: #d9c1bc;
 
-  /* Warm cocoa-burgundy text palette (WCAG AA compliant) */
-  --color-ink: #3f2327;
-  --color-ink-secondary: #5f4547;
-  --color-ink-muted: #5e5449;
+  /* Deep berry & muted berry-slate text palette (WCAG AA compliant) */
+  --color-ink: #3c2226;
+  --color-ink-secondary: #5c4347;
+  --color-ink-muted: #665356;
 
   /* Exact core botanical hues */
   --color-sage-50: #eef2e8;
@@ -32,14 +32,7 @@
   --color-dusty-300: #da9a91;
   --color-dusty-400: #c27b72;
 
-  --color-butter-50: #fdf6df;
-  --color-butter-100: #f9e9bc;
-  --color-butter-200: #f2d68e;
-  --color-butter-300: #dfbb62;
-  --color-butter-500: #b68b2e;
-  --color-butter-800: #5a3a28;
-
-  /* Semantic aliases mapping existing utility classes cleanly to the botanical palette */
+  /* Semantic aliases mapping existing utility classes cleanly to the cool floral palette */
   --color-blush-50: #fbf0ee;
   --color-blush-100: #f5dcda;
   --color-blush-200: #e9b5ae;
@@ -65,10 +58,10 @@
   --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Soft handmade stationery elevation */
-  --shadow-soft: 0 2px 5px rgba(113, 52, 59, 0.08), 0 10px 26px -12px rgba(113, 52, 59, 0.22);
-  --shadow-card: 0 1px 2px rgba(63, 35, 39, 0.04), 0 10px 26px -16px rgba(74, 93, 62, 0.18);
-  --shadow-modal: 0 24px 60px -16px rgba(63, 35, 39, 0.28);
+  /* Soft crisp floral elevation */
+  --shadow-soft: 0 2px 5px rgba(113, 52, 59, 0.08), 0 10px 26px -12px rgba(113, 52, 59, 0.2);
+  --shadow-card: 0 1px 2px rgba(60, 34, 38, 0.04), 0 10px 26px -16px rgba(113, 52, 59, 0.14);
+  --shadow-modal: 0 24px 60px -16px rgba(60, 34, 38, 0.26);
 }
 
 @layer base {
@@ -85,9 +78,9 @@
     min-height: 100svh;
     background-color: var(--color-canvas);
     background-image:
-      radial-gradient(circle at 12% 10%, rgba(242, 214, 142, 0.18), transparent 36%),
-      radial-gradient(circle at 92% 18%, rgba(233, 181, 174, 0.16), transparent 34%),
-      radial-gradient(circle at 80% 90%, rgba(169, 185, 154, 0.14), transparent 38%);
+      radial-gradient(circle at 12% 8%, rgba(233, 181, 174, 0.18), transparent 36%),
+      radial-gradient(circle at 90% 16%, rgba(169, 185, 154, 0.16), transparent 36%),
+      radial-gradient(circle at 78% 88%, rgba(251, 240, 238, 0.8), transparent 40%);
     color: var(--color-ink);
   }
 

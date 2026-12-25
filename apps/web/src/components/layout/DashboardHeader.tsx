@@ -1,5 +1,5 @@
 import { Badge } from '../ui/Badge'
-import { ButterBlossom } from '../ui/Botanicals'
+import { WhiteBlossom } from '../ui/Botanicals'
 import { PlusIcon } from '../ui/Icons'
 
 type DashboardHeaderProps = {
@@ -21,7 +21,7 @@ export function DashboardHeader({
     <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <ButterBlossom className="h-6 w-6 shrink-0" />
+          <WhiteBlossom className="h-6 w-6 shrink-0" />
           <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">
             {dateLabel}
           </p>

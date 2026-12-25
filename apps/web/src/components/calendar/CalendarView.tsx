@@ -210,7 +210,7 @@ export function CalendarView({
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                {isToday && <Badge variant="butter">Today</Badge>}
+                {isToday && <Badge variant="lavender">Today</Badge>}
                 {isFutureDate && <Badge variant="neutral">Future date</Badge>}
               </div>
             </div>
@@ -353,7 +353,7 @@ export function CalendarView({
                   </Badge>
                 )}
                 {isEstimatedOvulation ? (
-                  <Badge variant="butter">
+                  <Badge variant="blush">
                     Est. ovulation (not confirmed)
                   </Badge>
                 ) : isInEstimatedFertile ? (

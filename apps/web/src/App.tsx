@@ -22,7 +22,7 @@ import { DataBackupCard } from './components/settings/DataBackupCard'
 import { MyProfileCard } from './components/settings/MyProfileCard'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
-import { ButterBlossom } from './components/ui/Botanicals'
+import { WhiteBlossom } from './components/ui/Botanicals'
 import { Card } from './components/ui/Card'
 import { CheckIcon, CrescentIcon, InfoIcon, PlusIcon } from './components/ui/Icons'
 import { NAV_ITEMS } from './data/mockData'
@@ -729,16 +729,16 @@ function App() {
           {storageWarning && (
             <div
               role="alert"
-              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-butter-300 bg-butter-50 px-4 py-3.5 text-sm text-butter-800"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-sage-300 bg-sage-50 px-4 py-3.5 text-sm text-sage-800"
             >
               <div className="flex items-start gap-2.5">
-                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-butter-800" />
+                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-sage-700" />
                 <span>{storageWarning.message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setStorageWarning(null)}
-                className="text-xs font-semibold text-butter-800 underline-offset-4 hover:underline"
+                className="text-xs font-semibold text-sage-800 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
@@ -792,9 +792,9 @@ function App() {
           {activeNav === 'dashboard' ? (
             <div className="space-y-6">
               {shouldShowProfileInvite && (
-                <div className="flex flex-col gap-3 rounded-[24px] border border-butter-200 bg-gradient-to-r from-butter-50 via-surface to-sage-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div className="flex flex-col gap-3 rounded-[24px] border border-sage-200 bg-gradient-to-r from-dusty-50 via-surface to-sage-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                   <div className="flex items-center gap-3">
-                    <ButterBlossom className="h-8 w-8 shrink-0" />
+                    <WhiteBlossom className="h-8 w-8 shrink-0" />
                     <div>
                       <p className="text-sm font-semibold text-burgundy-700">
                         Pehla period logged ♡ Want to complete your profile?

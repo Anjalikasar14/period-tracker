@@ -120,7 +120,7 @@ export function CycleOverviewCard({
       : explanation
 
   return (
-    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-butter-50/60 to-dusty-50/85 p-6 sm:p-8">
+    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/75 to-sage-50/55 p-6 sm:p-8">
       {/* Hand-drawn curving sage & dusty-pink botanical flourish */}
       <BotanicalCorner className="pointer-events-none absolute -top-1 right-0 hidden h-28 w-36 opacity-85 sm:block" />
 
@@ -129,7 +129,7 @@ export function CycleOverviewCard({
         <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
           <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
             {confidence === 'insufficient' ? (
-              <div className="flex h-full w-full flex-col items-center justify-center rounded-full border-2 border-dashed border-sage-300 bg-butter-50/75">
+              <div className="flex h-full w-full flex-col items-center justify-center rounded-full border-2 border-dashed border-sage-300 bg-dusty-50/65">
                 <FloralCluster className="h-20 w-24" />
                 <span className="mt-0.5 text-[10px] font-medium tracking-wider text-ink-muted uppercase">
                   Ready anytime
@@ -208,7 +208,7 @@ export function CycleOverviewCard({
                 {confidenceBadge.label}
               </Badge>
               {usedFallbackDefault && (
-                <Badge variant="butter">Rough idea only</Badge>
+                <Badge variant="neutral">Rough idea only</Badge>
               )}
             </div>
             <h2 className="font-serif text-2xl leading-snug font-medium tracking-tight text-burgundy-700">
@@ -231,8 +231,8 @@ export function CycleOverviewCard({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-butter-200 bg-butter-50/90 p-4">
-            <p className="text-[11px] font-medium tracking-wide text-butter-800 uppercase">
+          <div className="rounded-2xl border border-dusty-200 bg-dusty-50/90 p-4">
+            <p className="text-[11px] font-medium tracking-wide text-burgundy-700 uppercase">
               Periods Logged
             </p>
             <p className="mt-1.5 text-lg font-semibold tabular-nums text-burgundy-700">

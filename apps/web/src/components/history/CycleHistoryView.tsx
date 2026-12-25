@@ -164,7 +164,7 @@ export function CycleHistoryView({
 
   if (sortedRecords.length === 0) {
     return (
-      <Card className="bg-gradient-to-br from-surface via-butter-50/45 to-dusty-50/45 p-8 text-center sm:p-12">
+      <Card className="bg-gradient-to-br from-surface via-dusty-50/65 to-sage-50/45 p-8 text-center sm:p-12">
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-sage-300 bg-surface/80">
           <DaisySprig className="h-14 w-14" />
         </div>
@@ -191,8 +191,8 @@ export function CycleHistoryView({
     <div className="space-y-6">
       {/* Compact real-data summary (actual history only, separate from preferences) */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="border-butter-200/80 bg-butter-50/75 p-5">
-          <p className="text-[11px] font-medium tracking-wider text-butter-800 uppercase">
+        <Card className="border-dusty-200/80 bg-dusty-50/75 p-5">
+          <p className="text-[11px] font-medium tracking-wider text-burgundy-700 uppercase">
             Periods Logged
           </p>
           <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
@@ -242,10 +242,10 @@ export function CycleHistoryView({
         return (
           <div
             key={key}
-            className="rounded-[24px] border border-butter-200 bg-butter-50/85 p-4 sm:p-5"
+            className="rounded-[24px] border border-sage-300 bg-sage-50 p-4 sm:p-5"
           >
             <div className="flex items-start gap-3">
-              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-butter-800" />
+              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-sage-700" />
               <div className="flex-1 space-y-2">
                 <p className="text-sm font-semibold text-burgundy-700">
                   Ek baar check kar lo — ye dates kaafi close hain
@@ -332,7 +332,7 @@ export function CycleHistoryView({
                         {formatEpisodeRange(record)}
                       </p>
                       {!record.endDate && (
-                        <Badge variant="butter">Ongoing</Badge>
+                        <Badge variant="blush">Ongoing</Badge>
                       )}
                       {record.legacyOverallFlow && (
                         <Badge variant="neutral">

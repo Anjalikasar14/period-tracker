@@ -329,7 +329,7 @@ export function DataBackupCard({
           )}
 
           {preview.warnings.length > 0 && (
-            <div className="rounded-xl border border-butter-300 bg-butter-50 px-3.5 py-2.5 text-xs text-butter-800">
+            <div className="rounded-xl border border-dusty-300 bg-dusty-50 px-3.5 py-2.5 text-xs text-burgundy-700">
               <p className="font-semibold">
                 Validation notes (skipped or adjusted during check):
               </p>
