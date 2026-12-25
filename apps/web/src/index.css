@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  /* Warm off-white & neutral surfaces */
+  --color-canvas: #fbf8f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f6f0ed;
+  --color-border-soft: #eee5e1;
+  --color-border-strong: #dfd2cd;
+
+  /* Warm charcoal text palette */
+  --color-ink: #2f282c;
+  --color-ink-secondary: #5e5359;
+  --color-ink-muted: #7f7379;
+
+  /* Soft blush pink (primary accent) */
+  --color-blush-50: #fdf4f6;
+  --color-blush-100: #fae6eb;
+  --color-blush-200: #f5cdd7;
+  --color-blush-300: #eba6b8;
+  --color-blush-400: #de7e97;
+  --color-blush-500: #c95f7b;
+  --color-blush-600: #b14a66;
+  --color-blush-700: #933b53;
+
+  /* Muted lavender (secondary accent) */
+  --color-lavender-50: #f7f4fb;
+  --color-lavender-100: #eee8f6;
+  --color-lavender-200: #ded3ec;
+  --color-lavender-300: #c4b3dc;
+  --color-lavender-400: #a58fc7;
+  --color-lavender-500: #876eae;
+  --color-lavender-600: #6e5694;
+  --color-lavender-700: #594479;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Soft elevation */
+  --shadow-soft: 0 1px 2px rgba(47, 40, 44, 0.04), 0 8px 24px -12px rgba(139, 98, 110, 0.12);
+  --shadow-card: 0 1px 3px rgba(47, 40, 44, 0.03), 0 6px 20px -10px rgba(110, 86, 148, 0.09);
+  --shadow-modal: 0 20px 50px -12px rgba(47, 40, 44, 0.22);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
