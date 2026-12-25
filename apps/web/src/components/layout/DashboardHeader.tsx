@@ -17,13 +17,13 @@ export function DashboardHeader({
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
           <p className="text-sm font-medium text-ink-muted">{dateLabel}</p>
-          <Badge variant="lavender">Sample Data Preview</Badge>
+          <Badge variant="lavender">In-Memory Preview</Badge>
         </div>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           Welcome back, {userName}
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          A calm overview of your sample cycle view and daily check-in.
+          A calm overview of your recorded cycle history and daily check-in.
         </p>
       </div>
 

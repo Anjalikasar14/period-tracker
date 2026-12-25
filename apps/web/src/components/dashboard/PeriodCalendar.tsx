@@ -1,30 +1,109 @@
+import {
+  compareDateStrings,
+  formatUtcMsToDateString,
+  parseDateToUtcMs,
+} from '@period-tracker/shared'
 import { WEEKDAY_LABELS } from '../../data/mockData'
-import type { CalendarDayStatus, SampleCalendarMonth } from '../../types/tracker'
+import type {
+  CalendarDayStatus,
+  CalendarMonth,
+  DateString,
+  EstimatedWindow,
+} from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
 
 type PeriodCalendarProps = {
-  month: SampleCalendarMonth
-  selectedDay: number
-  onSelectDay: (day: number) => void
+  visibleMonth: CalendarMonth
+  todayDate: DateString
+  selectedDate: DateString
+  periodStartDates: ReadonlySet<DateString>
+  estimatedWindow: EstimatedWindow | null
+  onSelectDate: (date: DateString) => void
+  onPrevMonth: () => void
+  onNextMonth: () => void
 }
 
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+const FULL_DAY_ARIA_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+const SHORT_TODAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
 function getDayStatus(
-  day: number,
-  month: SampleCalendarMonth,
+  date: DateString,
+  periodStartDates: ReadonlySet<DateString>,
+  estimatedWindow: EstimatedWindow | null,
 ): CalendarDayStatus {
-  if (month.periodDays.includes(day)) return 'period'
-  if (month.estimatedDays.includes(day)) return 'estimated'
+  if (periodStartDates.has(date)) return 'period'
+
+  if (
+    estimatedWindow !== null &&
+    compareDateStrings(date, estimatedWindow.startDate) >= 0 &&
+    compareDateStrings(date, estimatedWindow.endDate) <= 0
+  ) {
+    return 'estimated'
+  }
+
   return 'normal'
 }
 
+function buildMonthDates(month: CalendarMonth): {
+  label: string
+  firstWeekdayOffset: number
+  dates: { dateString: DateString; dayNumber: number }[]
+} {
+  const firstDayMs = Date.UTC(month.year, month.monthIndex, 1)
+  const daysInMonth = new Date(
+    Date.UTC(month.year, month.monthIndex + 1, 0),
+  ).getUTCDate()
+
+  // Convert JS weekday (0 = Sun ... 6 = Sat) to Monday-first offset (0 = Mon ... 6 = Sun).
+  const firstWeekdayOffset = (new Date(firstDayMs).getUTCDay() + 6) % 7
+
+  const dates = Array.from({ length: daysInMonth }, (_, index) => {
+    const dayNumber = index + 1
+    const dateString = formatUtcMsToDateString(
+      Date.UTC(month.year, month.monthIndex, dayNumber),
+    )
+    return { dateString, dayNumber }
+  })
+
+  return {
+    label: MONTH_LABEL_FORMATTER.format(new Date(firstDayMs)),
+    firstWeekdayOffset,
+    dates,
+  }
+}
+
 export function PeriodCalendar({
-  month,
-  selectedDay,
-  onSelectDay,
+  visibleMonth,
+  todayDate,
+  selectedDate,
+  periodStartDates,
+  estimatedWindow,
+  onSelectDate,
+  onPrevMonth,
+  onNextMonth,
 }: PeriodCalendarProps) {
-  const leadingBlanks = Array.from({ length: month.firstWeekdayOffset })
-  const days = Array.from({ length: month.daysInMonth }, (_, i) => i + 1)
+  const { label, firstWeekdayOffset, dates } = buildMonthDates(visibleMonth)
+  const leadingBlanks = Array.from({ length: firstWeekdayOffset })
+  const todayShortLabel = SHORT_TODAY_FORMATTER.format(
+    new Date(parseDateToUtcMs(todayDate)),
+  )
 
   return (
     <Card className="p-6">
@@ -34,33 +113,90 @@ export function PeriodCalendar({
             Period Calendar
           </h2>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {month.label} · Select a day to update the check-in panel
+            {label} · Select a day to update the check-in panel
           </p>
         </div>
-        <Badge variant="neutral">Sample calendar</Badge>
+
+        <div className="flex items-center gap-2">
+          <Badge variant="neutral">
+            {estimatedWindow?.isFallbackDefault
+              ? 'Default estimate'
+              : estimatedWindow
+                ? 'Estimated window'
+                : 'No estimate yet'}
+          </Badge>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onPrevMonth}
+              aria-label="Previous month"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={onNextMonth}
+              aria-label="Next month"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Weekday headers */}
       <div className="mt-6 grid grid-cols-7 gap-2 text-center">
-        {WEEKDAY_LABELS.map((label) => (
+        {WEEKDAY_LABELS.map((weekday) => (
           <div
-            key={label}
+            key={weekday}
             className="pb-1 text-xs font-medium tracking-wide text-ink-muted"
           >
-            {label}
+            {weekday}
           </div>
         ))}
 
         {/* Empty cells before the 1st of the month */}
         {leadingBlanks.map((_, index) => (
-          <div key={`blank-${index}`} aria-hidden="true" />
+          <div
+            key={`${visibleMonth.year}-${visibleMonth.monthIndex}-blank-${index}`}
+            aria-hidden="true"
+          />
         ))}
 
-        {/* Calendar day buttons */}
-        {days.map((day) => {
-          const status = getDayStatus(day, month)
-          const isToday = day === month.todayDay
-          const isSelected = day === selectedDay
+        {/* Calendar day buttons keyed by canonical YYYY-MM-DD */}
+        {dates.map(({ dateString, dayNumber }) => {
+          const status = getDayStatus(
+            dateString,
+            periodStartDates,
+            estimatedWindow,
+          )
+          const isToday = dateString === todayDate
+          const isSelected = dateString === selectedDate
 
           let cellClasses =
             'bg-surface-muted/40 text-ink hover:bg-surface-muted'
@@ -74,28 +210,34 @@ export function PeriodCalendar({
           }
 
           if (isSelected) {
-            cellClasses += ' ring-2 ring-blush-500 ring-offset-2 ring-offset-surface'
+            cellClasses +=
+              ' ring-2 ring-blush-500 ring-offset-2 ring-offset-surface'
           } else if (isToday) {
             cellClasses += ' ring-2 ring-lavender-400/70'
           }
 
+          const ariaDate = FULL_DAY_ARIA_FORMATTER.format(
+            new Date(parseDateToUtcMs(dateString)),
+          )
           const statusDescription =
             status === 'period'
-              ? ', sample logged period'
+              ? ', logged period start'
               : status === 'estimated'
-                ? ', sample upcoming window'
+                ? estimatedWindow?.isFallbackDefault
+                  ? ', default estimate window'
+                  : ', estimated upcoming window'
                 : ''
 
           return (
             <button
-              key={day}
+              key={dateString}
               type="button"
-              onClick={() => onSelectDay(day)}
+              onClick={() => onSelectDate(dateString)}
               aria-pressed={isSelected}
-              aria-label={`December ${day}${isToday ? ', today' : ''}${statusDescription}`}
+              aria-label={`${ariaDate}${isToday ? ', today' : ''}${statusDescription}`}
               className={`relative flex aspect-square items-center justify-center rounded-2xl text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blush-500 ${cellClasses}`}
             >
-              <span>{day}</span>
+              <span>{dayNumber}</span>
               {isToday && (
                 <span
                   aria-hidden="true"
@@ -111,15 +253,19 @@ export function PeriodCalendar({
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border-soft pt-4 text-xs text-ink-secondary">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-blush-200" />
-          <span>Sample period day</span>
+          <span>Logged period start</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border border-dashed border-lavender-400 bg-lavender-100" />
-          <span>Sample upcoming window</span>
+          <span>
+            {estimatedWindow?.isFallbackDefault
+              ? 'Default estimate window'
+              : 'Estimated upcoming window'}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border-2 border-lavender-400 bg-surface" />
-          <span>Today (Dec {month.todayDay})</span>
+          <span>Today ({todayShortLabel})</span>
         </div>
       </div>
     </Card>

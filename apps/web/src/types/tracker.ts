@@ -1,3 +1,21 @@
+import type {
+  CycleConfidence,
+  CycleSummary,
+  DateString,
+  FlowLevel,
+  PeriodFlowLevel,
+  PeriodRecord,
+} from '@period-tracker/shared'
+
+export type {
+  CycleConfidence,
+  CycleSummary,
+  DateString,
+  FlowLevel,
+  PeriodFlowLevel,
+  PeriodRecord,
+}
+
 export type NavId = 'dashboard' | 'calendar' | 'history' | 'insights' | 'settings'
 
 export type NavItem = {
@@ -5,13 +23,20 @@ export type NavItem = {
   label: string
 }
 
-export type FlowLevel = 'none' | 'spotting' | 'light' | 'medium' | 'heavy'
-
-export type PeriodFlowLevel = Exclude<FlowLevel, 'none'>
-
 export type MoodOption = 'calm' | 'happy' | 'tired' | 'sensitive' | 'focused'
 
 export type CalendarDayStatus = 'period' | 'estimated' | 'normal'
+
+export type CalendarMonth = {
+  year: number
+  monthIndex: number // 0 = January ... 11 = December
+}
+
+export type EstimatedWindow = {
+  startDate: DateString
+  endDate: DateString
+  isFallbackDefault: boolean
+}
 
 export type CycleOverviewData = {
   cycleDay: number
@@ -45,7 +70,6 @@ export type DailyLogEntry = {
   symptoms: string[]
 }
 
-export type PeriodLogEntry = {
-  startDate: string
+export type PeriodLogEntry = PeriodRecord & {
   flow: PeriodFlowLevel
 }

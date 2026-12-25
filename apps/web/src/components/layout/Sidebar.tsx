@@ -107,10 +107,11 @@ function SidebarContent({
 
       <div className="rounded-2xl border border-lavender-200/70 bg-lavender-50/80 p-4">
         <p className="text-xs font-semibold text-lavender-700">
-          Preview Mode
+          In-Memory Mode
         </p>
         <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-          Sample data only. Nothing is sent to a server yet.
+          Stored in React memory only. Refreshing clears entries until
+          persistence is added.
         </p>
       </div>
     </div>

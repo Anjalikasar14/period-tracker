@@ -1,18 +1,34 @@
+import { compareDateStrings, isValidDateString } from '@period-tracker/shared'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PERIOD_FLOW_OPTIONS, SAMPLE_TODAY_ISO } from '../../data/mockData'
-import type { PeriodFlowLevel, PeriodLogEntry } from '../../types/tracker'
+import { PERIOD_FLOW_OPTIONS } from '../../data/mockData'
+import type {
+  DateString,
+  PeriodFlowLevel,
+  PeriodLogEntry,
+} from '../../types/tracker'
 import { CheckIcon, CloseIcon, DropletIcon } from '../ui/Icons'
 
 type LogPeriodModalProps = {
+  defaultDate: DateString
+  todayDate: DateString
   onClose: () => void
   onSave: (entry: PeriodLogEntry) => void
 }
 
-export function LogPeriodModal({ onClose, onSave }: LogPeriodModalProps) {
+export function LogPeriodModal({
+  defaultDate,
+  todayDate,
+  onClose,
+  onSave,
+}: LogPeriodModalProps) {
+  const initialDate =
+    compareDateStrings(defaultDate, todayDate) > 0 ? todayDate : defaultDate
+
   // Local modal state kept completely separate from SymptomLogger.
-  const [startDate, setStartDate] = useState(SAMPLE_TODAY_ISO)
+  const [startDate, setStartDate] = useState<DateString>(initialDate)
   const [flow, setFlow] = useState<PeriodFlowLevel>('medium')
+  const [validationError, setValidationError] = useState<string | null>(null)
   const [isSaved, setIsSaved] = useState(false)
 
   useEffect(() => {
@@ -26,9 +42,25 @@ export function LogPeriodModal({ onClose, onSave }: LogPeriodModalProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
+  function handleDateChange(value: string) {
+    setStartDate(value)
+    setValidationError(null)
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!startDate) return
+
+    if (!isValidDateString(startDate)) {
+      setValidationError('Please enter a valid date in YYYY-MM-DD format.')
+      return
+    }
+
+    if (compareDateStrings(startDate, todayDate) > 0) {
+      setValidationError(
+        `Future dates cannot be logged. Please choose ${todayDate} or an earlier date.`,
+      )
+      return
+    }
 
     onSave({ startDate, flow })
     setIsSaved(true)
@@ -64,7 +96,7 @@ export function LogPeriodModal({ onClose, onSave }: LogPeriodModalProps) {
                 Log Period
               </h2>
               <p className="text-xs text-ink-muted">
-                Preview only — saved locally in this session
+                Stored in React memory only for this session
               </p>
             </div>
           </div>
@@ -102,7 +134,7 @@ export function LogPeriodModal({ onClose, onSave }: LogPeriodModalProps) {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
             <div>
               <label
                 htmlFor="period-start-date"
@@ -114,10 +146,24 @@ export function LogPeriodModal({ onClose, onSave }: LogPeriodModalProps) {
                 id="period-start-date"
                 type="date"
                 value={startDate}
-                onChange={(event) => setStartDate(event.target.value)}
+                max={todayDate}
+                onChange={(event) => handleDateChange(event.target.value)}
                 required
-                className="mt-2 w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink outline-none transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                aria-invalid={validationError !== null}
+                aria-describedby={
+                  validationError ? 'period-start-date-error' : undefined
+                }
+                className="mt-2 w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink outline-none transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-500"
               />
+              {validationError && (
+                <p
+                  id="period-start-date-error"
+                  role="alert"
+                  className="mt-2 text-xs font-medium text-blush-700"
+                >
+                  {validationError}
+                </p>
+              )}
             </div>
 
             <div>

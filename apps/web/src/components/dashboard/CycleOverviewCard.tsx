@@ -1,17 +1,84 @@
-import type { CycleOverviewData } from '../../types/tracker'
+import { parseDateToUtcMs } from '@period-tracker/shared'
+import type { CycleConfidence, CycleSummary, DateString } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
 import { InfoIcon } from '../ui/Icons'
 
 type CycleOverviewCardProps = {
-  data: CycleOverviewData
+  summary: CycleSummary
 }
 
-export function CycleOverviewCard({ data }: CycleOverviewCardProps) {
-  const progressRatio = Math.min(data.cycleDay / data.typicalCycleLength, 1)
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
+function formatShortDate(date: DateString): string {
+  return SHORT_DATE_FORMATTER.format(new Date(parseDateToUtcMs(date)))
+}
+
+function getConfidenceBadge(
+  confidence: CycleConfidence,
+  usedFallbackDefault: boolean,
+): { label: string; variant: 'blush' | 'lavender' | 'neutral' } {
+  if (confidence === 'insufficient') {
+    return { label: 'Insufficient history', variant: 'neutral' }
+  }
+  if (usedFallbackDefault) {
+    return { label: 'Default estimate · Low confidence', variant: 'lavender' }
+  }
+  if (confidence === 'high') {
+    return { label: 'High (consistency only)', variant: 'blush' }
+  }
+  if (confidence === 'medium') {
+    return { label: 'Medium confidence', variant: 'lavender' }
+  }
+  return { label: 'Low confidence', variant: 'neutral' }
+}
+
+export function CycleOverviewCard({ summary }: CycleOverviewCardProps) {
+  const { nextPeriodEstimate } = summary
+  const {
+    confidence,
+    usedFallbackDefault,
+    estimatedCycleLength,
+    windowStartDate,
+    windowEndDate,
+    explanation,
+  } = nextPeriodEstimate
+
+  const hasCycleDay = summary.currentCycleDay !== null
+  const ringDenominator = estimatedCycleLength ?? 28
+  const progressRatio =
+    hasCycleDay && summary.currentCycleDay !== null && ringDenominator > 0
+      ? Math.min(summary.currentCycleDay / ringDenominator, 1)
+      : 0
+
   const radius = 56
   const circumference = 2 * Math.PI * radius
   const strokeDashoffset = circumference * (1 - progressRatio)
+
+  const confidenceBadge = getConfidenceBadge(confidence, usedFallbackDefault)
+
+  const windowLabel =
+    windowStartDate && windowEndDate
+      ? `${formatShortDate(windowStartDate)} – ${formatShortDate(windowEndDate)}`
+      : '—'
+
+  const cycleLengthLabel = usedFallbackDefault
+    ? `${estimatedCycleLength ?? '—'}d (default)`
+    : summary.averageCycleLength !== null
+      ? `${summary.averageCycleLength} days`
+      : '—'
+
+  const cycleLengthTileTitle = usedFallbackDefault
+    ? 'Default Length'
+    : 'Avg Cycle Length'
+
+  const windowTileTitle = usedFallbackDefault
+    ? 'Default Window'
+    : 'Est. Window'
 
   return (
     <Card className="overflow-hidden bg-gradient-to-br from-surface via-blush-50/45 to-lavender-50/60 p-6 sm:p-7">
@@ -23,7 +90,11 @@ export function CycleOverviewCard({ data }: CycleOverviewCardProps) {
               viewBox="0 0 140 140"
               className="h-full w-full -rotate-90"
               role="img"
-              aria-label={`Sample cycle day ${data.cycleDay} of ${data.typicalCycleLength}`}
+              aria-label={
+                hasCycleDay && estimatedCycleLength !== null
+                  ? `Cycle day ${summary.currentCycleDay} of ${usedFallbackDefault ? 'default ' : 'estimated '}${estimatedCycleLength}`
+                  : 'No cycle logged yet'
+              }
             >
               <circle
                 cx="70"
@@ -33,17 +104,19 @@ export function CycleOverviewCard({ data }: CycleOverviewCardProps) {
                 stroke="var(--color-blush-100)"
                 strokeWidth="12"
               />
-              <circle
-                cx="70"
-                cy="70"
-                r={radius}
-                fill="none"
-                stroke="url(#cycleRingGradient)"
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-              />
+              {progressRatio > 0 && (
+                <circle
+                  cx="70"
+                  cy="70"
+                  r={radius}
+                  fill="none"
+                  stroke="url(#cycleRingGradient)"
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                />
+              )}
               <defs>
                 <linearGradient
                   id="cycleRingGradient"
@@ -60,66 +133,74 @@ export function CycleOverviewCard({ data }: CycleOverviewCardProps) {
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <span className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-                Sample Day
+                {hasCycleDay ? 'Cycle Day' : 'No Data'}
               </span>
               <span className="text-3xl font-semibold tracking-tight text-ink">
-                {data.cycleDay}
+                {hasCycleDay ? summary.currentCycleDay : '—'}
               </span>
               <span className="text-xs text-ink-muted">
-                of {data.typicalCycleLength}
+                {hasCycleDay && estimatedCycleLength !== null
+                  ? usedFallbackDefault
+                    ? `default ${estimatedCycleLength}d`
+                    : `of ~${estimatedCycleLength}`
+                  : 'Log a period'}
               </span>
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="blush">{data.samplePhaseLabel}</Badge>
-              <Badge variant="neutral">Not a prediction</Badge>
+              <Badge variant={confidenceBadge.variant}>
+                {confidenceBadge.label}
+              </Badge>
+              {usedFallbackDefault && (
+                <Badge variant="neutral">Not a reliable prediction</Badge>
+              )}
             </div>
             <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-              Sample Cycle Overview
+              Cycle Overview
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-ink-secondary">
-              {data.nextStepLabel}.
+              {explanation}
             </p>
           </div>
         </div>
 
-        {/* Right: Placeholder summary tiles */}
+        {/* Right: Calculated summary tiles */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:w-[390px] md:grid-cols-1 lg:w-[420px] lg:grid-cols-3">
           <div className="rounded-2xl border border-border-soft bg-surface/90 p-3.5">
             <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
-              Sample Length
+              {cycleLengthTileTitle}
             </p>
             <p className="mt-1 text-lg font-semibold text-ink">
-              {data.typicalCycleLength} days
+              {cycleLengthLabel}
             </p>
           </div>
 
           <div className="rounded-2xl border border-border-soft bg-surface/90 p-3.5">
             <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
-              Sample Period
+              Recorded Periods
             </p>
             <p className="mt-1 text-lg font-semibold text-ink">
-              {data.typicalPeriodLength} days
+              {summary.validPeriods.length}
             </p>
           </div>
 
           <div className="rounded-2xl border border-lavender-200/80 bg-lavender-50/75 p-3.5">
             <p className="text-[11px] font-medium tracking-wide text-lavender-700 uppercase">
-              Sample Window
+              {windowTileTitle}
             </p>
             <p className="mt-1 text-sm font-semibold leading-snug text-ink">
-              {data.sampleWindowLabel}
+              {windowLabel}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Explicit sample-data notice */}
+      {/* Explicit non-contraception / estimate disclaimer from shared engine */}
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-border-soft bg-surface/80 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
         <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-lavender-600" />
-        <p>{data.disclaimer}</p>
+        <p>{summary.disclaimer}</p>
       </div>
     </Card>
   )
