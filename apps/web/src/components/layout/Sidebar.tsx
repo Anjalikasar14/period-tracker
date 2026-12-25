@@ -163,7 +163,17 @@ export function Sidebar({
   return (
     <>
       {/* Mobile sticky top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-start gap-2.5 border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
+        <button
+          type="button"
+          onClick={onToggleMobile}
+          aria-label="Open navigation menu"
+          aria-expanded={isMobileOpen}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+        >
+          <MenuIcon className="h-5 w-5" />
+        </button>
+
         <button
           type="button"
           onClick={() => {
@@ -179,16 +189,6 @@ export function Sidebar({
           <span className="font-serif text-base font-medium text-ink">
             Period Tracker
           </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleMobile}
-          aria-label="Open navigation menu"
-          aria-expanded={isMobileOpen}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
-        >
-          <MenuIcon className="h-5 w-5" />
         </button>
       </header>
 
