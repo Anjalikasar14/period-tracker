@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { TRACKER_STORAGE_SCHEMA_VERSION } from '../../types/tracker'
+import {
+  TRACKER_STORAGE_SCHEMA_VERSION,
+  type CyclePreferences,
+  type CycleRegularity,
+} from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
@@ -7,12 +11,23 @@ import { CheckIcon, InfoIcon } from '../ui/Icons'
 type PrivacySettingsCardProps = {
   periodCount: number
   symptomLogCount: number
+  cyclePreferences: CyclePreferences
+  onOpenCycleSetup: () => void
   onClearAllData: () => { ok: true } | { ok: false; message: string }
+}
+
+const REGULARITY_LABELS: Record<CycleRegularity, string> = {
+  regular: 'Regular',
+  somewhat_irregular: 'Somewhat irregular',
+  often_irregular: 'Often irregular',
+  unsure: 'Unsure',
 }
 
 export function PrivacySettingsCard({
   periodCount,
   symptomLogCount,
+  cyclePreferences,
+  onOpenCycleSetup,
   onClearAllData,
 }: PrivacySettingsCardProps) {
   const [isConfirmingClear, setIsConfirmingClear] = useState(false)
@@ -30,7 +45,7 @@ export function PrivacySettingsCard({
       setIsConfirmingClear(false)
       setStatusMessage({
         kind: 'success',
-        text: 'Both period records and symptom history have been permanently erased from this browser.',
+        text: 'Saara local data — period records, symptom history aur preferences — is browser se permanently erase ho gaya.',
       })
     } else {
       setIsConfirmingClear(false)
@@ -43,14 +58,79 @@ export function PrivacySettingsCard({
 
   return (
     <div className="space-y-6">
-      <Card className="p-6 sm:p-7">
+      {/* Personal profile & cycle setup preferences */}
+      <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight text-ink">
+            <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
+              Personal Space &amp; Preferences
+            </h2>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Ye preferences actual historical cycle stats se alag stored hain.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenCycleSetup}
+            className="min-h-[42px] rounded-2xl border border-lavender-300 bg-lavender-50 px-4 py-2 text-xs font-semibold text-plum-700 transition hover:bg-lavender-100"
+          >
+            Edit Cycle Setup
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
+            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+              Display Name
+            </p>
+            <p className="mt-1.5 text-base font-semibold text-ink">
+              {cyclePreferences.displayName ?? 'Not set'}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
+            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+              Usual Duration
+            </p>
+            <p className="mt-1.5 text-base font-semibold tabular-nums text-ink">
+              {cyclePreferences.usualPeriodDurationDays !== null
+                ? `${cyclePreferences.usualPeriodDurationDays} days`
+                : 'Not set'}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
+            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+              Usual Cycle Length
+            </p>
+            <p className="mt-1.5 text-base font-semibold tabular-nums text-ink">
+              {cyclePreferences.usualCycleLengthDays !== null
+                ? `${cyclePreferences.usualCycleLengthDays} days`
+                : 'Not set'}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
+            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+              Regularity
+            </p>
+            <p className="mt-1.5 text-base font-semibold text-ink">
+              {cyclePreferences.regularity
+                ? REGULARITY_LABELS[cyclePreferences.regularity]
+                : 'Not set'}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
               Privacy &amp; Local Storage
             </h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              Manage how your menstrual health records are stored in this browser.
+              Tumhara data kaise aur kaha store hota hai — clear and honest.
             </p>
           </div>
           <Badge variant="lavender">
@@ -58,52 +138,61 @@ export function PrivacySettingsCard({
           </Badge>
         </div>
 
-        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-lavender-200/80 bg-lavender-50/70 p-4 text-sm leading-relaxed text-ink-secondary">
-          <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-lavender-600" />
-          <div className="space-y-1.5">
-            <p className="font-medium text-ink">
+        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-lavender-200 bg-lavender-50/80 p-4 text-sm leading-relaxed text-ink-secondary">
+          <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" />
+          <div className="space-y-2">
+            <p className="font-semibold text-ink">
               Browser-local storage is NOT encrypted
             </p>
             <p className="text-xs leading-relaxed">
-              Your period records and daily symptom logs are stored in this
-              browser&apos;s <code className="font-mono">localStorage</code> as
-              plain text so they stay available after refreshing. Anyone with
-              access to this browser profile or scripts running on this origin
-              could read them.
+              Period records, daily check-ins, aur preferences is browser ke{' '}
+              <code className="font-mono">localStorage</code> mein plain text
+              ke roop mein saved hain. Koi bhi jiske paas is browser profile ya
+              origin scripts ka access ho, woh inhe padh sakta hai.
             </p>
             <p className="text-xs leading-relaxed">
-              No tracking data is sent to external servers, no analytics scripts
-              are used, and personal records are never logged to the console.
+              <strong>No tracking data leaves your device:</strong> Koi external
+              server, analytics script, ya console logging use nahi hoti.
+            </p>
+            <p className="text-xs leading-relaxed">
+              <strong>External font requests:</strong> Typography ke liye{' '}
+              <em>Lora</em> aur <em>DM Sans</em> Google Fonts (
+              <code className="font-mono">fonts.googleapis.com</code> /{' '}
+              <code className="font-mono">fonts.gstatic.com</code>) se load
+              hote hain. Ye sirf standard font requests hain — inme tumhara
+              koi bhi health ya tracking data include nahi hota.
             </p>
           </div>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-border-soft bg-canvas p-4">
-            <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
-              Period Records
+            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+              Period Episodes
             </p>
-            <p className="mt-1 text-2xl font-semibold text-ink">
+            <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
               {periodCount}
             </p>
           </div>
 
           <div className="rounded-2xl border border-border-soft bg-canvas p-4">
-            <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
-              Daily Symptom Logs
+            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+              Daily Check-ins
             </p>
-            <p className="mt-1 text-2xl font-semibold text-ink">
+            <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
               {symptomLogCount}
             </p>
           </div>
         </div>
       </Card>
 
-      <Card className="border-blush-200/80 p-6 sm:p-7">
-        <h3 className="text-base font-semibold text-ink">Clear Local Data</h3>
+      <Card className="border-blush-200 p-5 sm:p-7">
+        <h2 className="font-serif text-xl font-medium text-ink">
+          Clear Local Data
+        </h2>
         <p className="mt-1 text-sm text-ink-secondary">
-          Permanently remove your locally saved tracking history from this
-          browser. This action cannot be undone.
+          Is browser se apni saari saved history permanently delete karo. Ye
+          action undo nahi hoga.
         </p>
 
         {statusMessage && (
@@ -116,7 +205,7 @@ export function PrivacySettingsCard({
             }`}
           >
             {statusMessage.kind === 'success' ? (
-              <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-600" />
+              <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
             ) : (
               <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
             )}
@@ -128,32 +217,33 @@ export function PrivacySettingsCard({
           <div
             role="alertdialog"
             aria-labelledby="clear-data-confirm-title"
-            className="mt-5 rounded-2xl border border-blush-300 bg-blush-50/70 p-4"
+            className="mt-5 rounded-2xl border border-blush-300 bg-blush-50/80 p-4"
           >
             <p
               id="clear-data-confirm-title"
               className="text-sm font-semibold text-ink"
             >
-              Confirm permanent deletion
+              Pakka saara data erase karna hai?
             </p>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Both your <strong>period records</strong> and your{' '}
-              <strong>symptom history</strong> will be permanently erased from
-              this browser. This cannot be undone.
+              Dono <strong>period records</strong> aur{' '}
+              <strong>symptom history</strong> (plus saved display name aur
+              cycle setup preferences) is browser se permanently delete ho
+              jayenge.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => setIsConfirmingClear(false)}
-                className="rounded-2xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                className="min-h-[42px] rounded-2xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmClear}
-                className="rounded-2xl bg-blush-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blush-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blush-600"
+                className="min-h-[42px] rounded-2xl bg-blush-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blush-700"
               >
                 Erase All Data
               </button>
@@ -167,13 +257,13 @@ export function PrivacySettingsCard({
                 setStatusMessage(null)
                 setIsConfirmingClear(true)
               }}
-              className="rounded-2xl border border-blush-300 bg-blush-50 px-5 py-2.5 text-sm font-semibold text-blush-700 transition hover:bg-blush-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blush-500"
+              className="min-h-[44px] rounded-2xl border border-blush-300 bg-blush-50 px-5 py-2.5 text-sm font-semibold text-blush-700 transition hover:bg-blush-100"
             >
               {hasStoredData ? 'Clear Local Data' : 'Clear Saved Storage Key'}
             </button>
             <p className="mt-2 text-xs text-ink-muted">
-              Removes the local storage entry even if older or unreadable data
-              exists in this browser.
+              Older ya unreadable local storage entry ko bhi safely clear karta
+              hai.
             </p>
           </div>
         )}

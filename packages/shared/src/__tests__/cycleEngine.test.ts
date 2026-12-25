@@ -6,7 +6,10 @@ import {
   calculateCurrentCycleDay,
   calculateCycleIntervals,
   calculateCycleSummary,
+  calculatePeriodDuration,
+  episodesOverlap,
   estimateNextPeriod,
+  findCloseStartGroups,
   normalizePeriodRecords,
   validateFallbackCycleLength,
 } from '../cycleEngine.js'
@@ -265,6 +268,94 @@ describe('cycleEngine', () => {
       assert.equal(estimate.estimatedStartDate, '2026-11-25')
       assert.equal(estimate.windowStartDate, '2026-11-18')
       assert.equal(estimate.windowEndDate, '2026-12-02')
+    })
+
+    it('distinguishes a preference fallback from the default fallback and keeps regularity honest', () => {
+      const prefEstimate = estimateNextPeriod([{ startDate: '2026-12-01' }], [], {
+        fallbackCycleLength: 31,
+        fallbackSource: 'preference',
+      })
+
+      assert.equal(prefEstimate.fallbackSource, 'preference')
+      assert.equal(prefEstimate.estimatedCycleLength, 31)
+      assert.equal(prefEstimate.estimatedStartDate, '2027-01-01')
+      assert.equal(prefEstimate.confidence, 'low')
+      assert.match(prefEstimate.explanation, /preference/i)
+
+      const regular6: PeriodRecord[] = [
+        { startDate: '2026-06-01' },
+        { startDate: '2026-06-29' },
+        { startDate: '2026-07-27' },
+        { startDate: '2026-08-24' },
+        { startDate: '2026-09-21' },
+        { startDate: '2026-10-19' },
+        { startDate: '2026-11-16' },
+      ]
+      const cycles = calculateCycleIntervals(regular6)
+      const capped = estimateNextPeriod(regular6, cycles, {
+        regularity: 'often_irregular',
+      })
+      assert.equal(capped.confidence, 'low')
+      assert.match(capped.explanation, /self-reported cycle regularity/i)
+    })
+  })
+
+  describe('period episodes, overlap exclusion, and close-start review groups', () => {
+    it('calculates inclusive episode duration and returns null without endDate', () => {
+      assert.equal(
+        calculatePeriodDuration({ startDate: '2026-12-20', endDate: '2026-12-25' }),
+        6,
+      )
+      assert.equal(
+        calculatePeriodDuration({ startDate: '2026-12-20', endDate: '2026-12-20' }),
+        1,
+      )
+      assert.equal(calculatePeriodDuration({ startDate: '2026-12-20' }), null)
+      assert.equal(
+        calculatePeriodDuration({ startDate: '2026-12-25', endDate: '2026-12-20' }),
+        null,
+      )
+    })
+
+    it('detects overlapping episodes and excludes bogus intervals between them', () => {
+      const a: PeriodRecord = { startDate: '2026-12-20', endDate: '2026-12-25' }
+      const b: PeriodRecord = { startDate: '2026-12-24', endDate: '2026-12-26' }
+      const c: PeriodRecord = { startDate: '2027-01-19', endDate: '2027-01-23' }
+
+      assert.equal(episodesOverlap(a, b), true)
+      assert.equal(episodesOverlap(a, c), false)
+
+      const normalized = normalizePeriodRecords([a, b, c], {
+        today: '2027-02-01',
+      })
+      assert.equal(normalized.issues.overlappingPeriods.length, 1)
+      assert.deepEqual(normalized.issues.overlappingPeriods[0], {
+        firstStartDate: '2026-12-20',
+        secondStartDate: '2026-12-24',
+      })
+
+      const intervals = calculateCycleIntervals(normalized.validPeriods)
+      assert.deepEqual(intervals, [
+        { startDate: '2026-12-20', nextStartDate: '2027-01-19', lengthDays: 30 },
+      ])
+    })
+
+    it('groups closely spaced start dates as non-destructive review suggestions', () => {
+      const periods: PeriodRecord[] = [
+        { startDate: '2026-11-20', endDate: '2026-11-24' },
+        { startDate: '2026-12-20' },
+        { startDate: '2026-12-24' },
+        { startDate: '2026-12-25' },
+      ]
+
+      const groups = findCloseStartGroups(periods, 10)
+      assert.deepEqual(groups, [
+        {
+          startDates: ['2026-12-20', '2026-12-24', '2026-12-25'],
+          suggestedStartDate: '2026-12-20',
+          suggestedEndDate: '2026-12-25',
+        },
+      ])
     })
   })
 

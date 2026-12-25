@@ -9,8 +9,18 @@ export type FlowLevel = 'none' | 'spotting' | 'light' | 'medium' | 'heavy'
 export type PeriodFlowLevel = Exclude<FlowLevel, 'none'>
 
 /**
- * Represents a recorded period entry.
- * `endDate` is optional; cycle lengths are calculated from consecutive `startDate` values.
+ * Self-reported cycle regularity preference.
+ * Used strictly to keep estimate confidence expectations honest — never as a medical label.
+ */
+export type CycleRegularity =
+  | 'regular'
+  | 'somewhat_irregular'
+  | 'often_irregular'
+  | 'unsure'
+
+/**
+ * Represents ONE menstrual period episode (not an individual bleeding day).
+ * `endDate` is optional (`undefined` means ongoing or not yet recorded).
  */
 export type PeriodRecord = {
   startDate: DateString
@@ -18,7 +28,7 @@ export type PeriodRecord = {
 }
 
 /**
- * Interval between two consecutive valid period start dates.
+ * Interval between two consecutive distinct, non-overlapping period episode start dates.
  * `lengthDays` equals `diffInDays(startDate, nextStartDate)`.
  */
 export type CycleInterval = {
@@ -28,12 +38,32 @@ export type CycleInterval = {
 }
 
 /**
+ * Reports two distinct period records whose date ranges overlap.
+ */
+export type OverlappingPeriodPair = {
+  firstStartDate: DateString
+  secondStartDate: DateString
+}
+
+/**
+ * Non-destructive review suggestion for closely spaced period start dates.
+ * This is NEVER a medical rule and never merges or deletes records automatically.
+ */
+export type CloseStartGroup = {
+  startDates: DateString[]
+  suggestedStartDate: DateString
+  suggestedEndDate: DateString
+}
+
+/**
  * Describes how consistent and extensive the recorded cycle history is:
  * - `'insufficient'`: no valid recorded period start date exists.
- * - `'low'`: 0–2 completed cycles, OR high historical variability (> 5 days).
+ * - `'low'`: 0–2 completed cycles, high historical variability (> 5 days),
+ *   or self-reported `'often_irregular'` regularity.
  * - `'medium'`: 3+ completed cycles with moderate historical variability (3–5 days),
- *   OR 3–5 cycles with low variability (≤ 2 days).
- * - `'high'`: 6+ completed cycles with consistent historical intervals (variability ≤ 2 days).
+ *   3–5 cycles with low variability (≤ 2 days), or `'somewhat_irregular'` capping.
+ * - `'high'`: 6+ completed cycles with consistent historical intervals (variability ≤ 2 days)
+ *   and without self-reported irregularity.
  *
  * IMPORTANT: `'high'` reflects **historical consistency only** — it does NOT guarantee
  * prediction accuracy, ovulation timing, or medical reliability.
@@ -48,7 +78,13 @@ export type CycleDataIssues = {
   invalidEndDates: PeriodRecord[]
   duplicateStartDates: DateString[]
   futureStartDates: DateString[]
+  overlappingPeriods: OverlappingPeriodPair[]
 }
+
+/**
+ * Indicates whether a starting estimate used the generic default or a user preference.
+ */
+export type FallbackSource = 'none' | 'default' | 'preference'
 
 /**
  * Estimated next period window computed from recorded history.
@@ -78,6 +114,7 @@ export type NextPeriodEstimate = {
   confidence: CycleConfidence
   basedOnCycles: number
   usedFallbackDefault: boolean
+  fallbackSource: FallbackSource
   explanation: string
   disclaimer: string
 }
@@ -111,6 +148,15 @@ export type EstimateNextPeriodOptions = {
    * Defaults to `28`. Invalid values (0, negative, non-integer, NaN, Infinity) throw a `RangeError`.
    */
   fallbackCycleLength?: number
+  /**
+   * Optional label indicating whether `fallbackCycleLength` came from the built-in
+   * default (`'default'`) or the user's setup preference (`'preference'`).
+   */
+  fallbackSource?: 'default' | 'preference'
+  /**
+   * Optional self-reported cycle regularity used only to keep confidence honest.
+   */
+  regularity?: CycleRegularity | null
 }
 
 /**

@@ -17,7 +17,7 @@ type PeriodCalendarProps = {
   visibleMonth: CalendarMonth
   todayDate: DateString
   selectedDate: DateString
-  periodStartDates: ReadonlySet<DateString>
+  periodDates: ReadonlySet<DateString>
   estimatedWindow: EstimatedWindow | null
   onSelectDate: (date: DateString) => void
   onPrevMonth: () => void
@@ -45,10 +45,10 @@ const SHORT_TODAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
 
 function getDayStatus(
   date: DateString,
-  periodStartDates: ReadonlySet<DateString>,
+  periodDates: ReadonlySet<DateString>,
   estimatedWindow: EstimatedWindow | null,
 ): CalendarDayStatus {
-  if (periodStartDates.has(date)) return 'period'
+  if (periodDates.has(date)) return 'period'
 
   if (
     estimatedWindow !== null &&
@@ -93,7 +93,7 @@ export function PeriodCalendar({
   visibleMonth,
   todayDate,
   selectedDate,
-  periodStartDates,
+  periodDates,
   estimatedWindow,
   onSelectDate,
   onPrevMonth,
@@ -106,32 +106,34 @@ export function PeriodCalendar({
   )
 
   return (
-    <Card className="p-6">
+    <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">
+          <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
             Period Calendar
           </h2>
-          <p className="mt-0.5 text-sm text-ink-muted">
-            {label} · Select a day to update the check-in panel
+          <p className="mt-1 text-sm text-ink-muted">
+            {label} · Koi bhi date tap karke check-in karo
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Badge variant="neutral">
-            {estimatedWindow?.isFallbackDefault
-              ? 'Default estimate'
-              : estimatedWindow
-                ? 'Estimated window'
-                : 'No estimate yet'}
+            {estimatedWindow?.fallbackSource === 'preference'
+              ? 'Setup preference'
+              : estimatedWindow?.fallbackSource === 'default'
+                ? 'Default estimate'
+                : estimatedWindow
+                  ? 'Estimated window'
+                  : 'No estimate yet'}
           </Badge>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onPrevMonth}
               aria-label="Previous month"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
             >
               <svg
                 className="h-4 w-4"
@@ -150,7 +152,7 @@ export function PeriodCalendar({
               type="button"
               onClick={onNextMonth}
               aria-label="Next month"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
             >
               <svg
                 className="h-4 w-4"
@@ -170,11 +172,11 @@ export function PeriodCalendar({
       </div>
 
       {/* Weekday headers */}
-      <div className="mt-6 grid grid-cols-7 gap-2 text-center">
+      <div className="mt-6 grid grid-cols-7 gap-1.5 text-center sm:gap-2">
         {WEEKDAY_LABELS.map((weekday) => (
           <div
             key={weekday}
-            className="pb-1 text-xs font-medium tracking-wide text-ink-muted"
+            className="pb-1.5 text-[11px] font-medium tracking-wider text-ink-muted uppercase"
           >
             {weekday}
           </div>
@@ -192,28 +194,28 @@ export function PeriodCalendar({
         {dates.map(({ dateString, dayNumber }) => {
           const status = getDayStatus(
             dateString,
-            periodStartDates,
+            periodDates,
             estimatedWindow,
           )
           const isToday = dateString === todayDate
           const isSelected = dateString === selectedDate
 
           let cellClasses =
-            'bg-surface-muted/40 text-ink hover:bg-surface-muted'
+            'bg-surface-muted/45 text-ink hover:bg-surface-muted'
 
           if (status === 'period') {
             cellClasses =
-              'bg-blush-100 text-blush-700 font-semibold hover:bg-blush-200/70'
+              'bg-blush-100 text-blush-700 font-semibold hover:bg-blush-200/80'
           } else if (status === 'estimated') {
             cellClasses =
-              'border border-dashed border-lavender-300 bg-lavender-50 text-lavender-700 font-medium hover:bg-lavender-100/80'
+              'border border-dashed border-lavender-300 bg-lavender-50 text-plum-700 font-medium hover:bg-lavender-100'
           }
 
           if (isSelected) {
             cellClasses +=
-              ' ring-2 ring-blush-500 ring-offset-2 ring-offset-surface'
+              ' ring-2 ring-blush-600 ring-offset-2 ring-offset-surface'
           } else if (isToday) {
-            cellClasses += ' ring-2 ring-lavender-400/70'
+            cellClasses += ' ring-2 ring-lavender-400'
           }
 
           const ariaDate = FULL_DAY_ARIA_FORMATTER.format(
@@ -221,11 +223,13 @@ export function PeriodCalendar({
           )
           const statusDescription =
             status === 'period'
-              ? ', logged period start'
+              ? ', logged period day'
               : status === 'estimated'
-                ? estimatedWindow?.isFallbackDefault
-                  ? ', default estimate window'
-                  : ', estimated upcoming window'
+                ? estimatedWindow?.fallbackSource === 'preference'
+                  ? ', preference-based starting window'
+                  : estimatedWindow?.fallbackSource === 'default'
+                    ? ', default estimate window'
+                    : ', estimated upcoming window'
                 : ''
 
           return (
@@ -235,13 +239,13 @@ export function PeriodCalendar({
               onClick={() => onSelectDate(dateString)}
               aria-pressed={isSelected}
               aria-label={`${ariaDate}${isToday ? ', today' : ''}${statusDescription}`}
-              className={`relative flex aspect-square items-center justify-center rounded-2xl text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blush-500 ${cellClasses}`}
+              className={`relative flex aspect-square min-h-[38px] items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
             >
               <span>{dayNumber}</span>
               {isToday && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 h-1 w-1 rounded-full bg-lavender-600"
+                  className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-plum-600"
                 />
               )}
             </button>
@@ -253,14 +257,16 @@ export function PeriodCalendar({
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border-soft pt-4 text-xs text-ink-secondary">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-blush-200" />
-          <span>Logged period start</span>
+          <span>Logged period day</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border border-dashed border-lavender-400 bg-lavender-100" />
           <span>
-            {estimatedWindow?.isFallbackDefault
-              ? 'Default estimate window'
-              : 'Estimated upcoming window'}
+            {estimatedWindow?.fallbackSource === 'preference'
+              ? 'Preference-based window'
+              : estimatedWindow?.fallbackSource === 'default'
+                ? 'Default estimate window'
+                : 'Estimated window'}
           </span>
         </div>
         <div className="flex items-center gap-2">

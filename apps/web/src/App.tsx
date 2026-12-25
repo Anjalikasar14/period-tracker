@@ -1,6 +1,8 @@
 import {
+  addDays,
   calculateCycleSummary,
   compareDateStrings,
+  episodesOverlap,
   getTodayDateString,
   isValidDateString,
   parseDateToUtcMs,
@@ -10,21 +12,26 @@ import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
 import { LogPeriodModal } from './components/dashboard/LogPeriodModal'
 import { PeriodCalendar } from './components/dashboard/PeriodCalendar'
 import { SymptomLogger } from './components/dashboard/SymptomLogger'
+import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
+import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
 import { Card } from './components/ui/Card'
-import { CheckIcon, InfoIcon } from './components/ui/Icons'
-import { NAV_ITEMS, SAMPLE_PROFILE_NAME } from './data/mockData'
+import { CheckIcon, CrescentIcon, InfoIcon } from './components/ui/Icons'
+import { NAV_ITEMS } from './data/mockData'
 import {
   clearTrackerData,
+  createDefaultCyclePreferences,
   loadTrackerData,
   saveTrackerData,
 } from './lib/storage'
 import {
   TRACKER_STORAGE_SCHEMA_VERSION,
   type CalendarMonth,
+  type CloseStartGroup,
+  type CyclePreferences,
   type DailyLogEntry,
   type DateString,
   type EstimatedWindow,
@@ -64,9 +71,34 @@ function shiftMonth(month: CalendarMonth, delta: number): CalendarMonth {
   }
 }
 
+function expandEpisodeDates(records: readonly PeriodLogEntry[]): Set<DateString> {
+  const dates = new Set<DateString>()
+
+  for (const record of records) {
+    if (!isValidDateString(record.startDate)) continue
+
+    const effectiveEnd =
+      record.endDate &&
+      isValidDateString(record.endDate) &&
+      compareDateStrings(record.endDate, record.startDate) >= 0
+        ? record.endDate
+        : record.startDate
+
+    let cursor = record.startDate
+    let guard = 0
+    while (compareDateStrings(cursor, effectiveEnd) <= 0 && guard < 366) {
+      dates.add(cursor)
+      cursor = addDays(cursor, 1)
+      guard += 1
+    }
+  }
+
+  return dates
+}
+
 type SavedPeriodNotice = {
-  entry: PeriodLogEntry
-  updatedExisting: boolean
+  action: 'added' | 'updated' | 'extended' | 'merged' | 'deleted' | 'setup'
+  label: string
 }
 
 function App() {
@@ -80,14 +112,24 @@ function App() {
   )
   const [selectedDate, setSelectedDate] = useState<DateString>(todayDate)
   const [isLogPeriodOpen, setIsLogPeriodOpen] = useState(false)
+  const [editingPeriodRecord, setEditingPeriodRecord] =
+    useState<PeriodLogEntry | null>(null)
 
-  // Persisted locally via src/lib/storage.ts (single source of truth).
+  // Persisted locally via src/lib/storage.ts (schema v2).
   const [periodRecords, setPeriodRecords] = useState<PeriodLogEntry[]>(
     initialLoad.data.periodRecords,
   )
   const [logsByDate, setLogsByDate] = useState<
     Record<DateString, DailyLogEntry>
   >(initialLoad.data.logsByDate)
+  const [cyclePreferences, setCyclePreferences] = useState<CyclePreferences>(
+    initialLoad.data.cyclePreferences,
+  )
+  const [isCycleSetupOpen, setIsCycleSetupOpen] = useState(
+    () =>
+      initialLoad.data.periodRecords.length === 0 &&
+      !initialLoad.data.cyclePreferences.onboardingCompleted,
+  )
   const [loggerResetKey, setLoggerResetKey] = useState(0)
 
   const [storageWarning, setStorageWarning] = useState<StorageWarning | null>(
@@ -96,25 +138,35 @@ function App() {
   const [storageError, setStorageError] = useState<StorageError | null>(null)
   const [savedNotice, setSavedNotice] = useState<SavedPeriodNotice | null>(null)
 
+  // Actual historical calculations stay strictly separate from setup preferences.
+  // `usualCycleLengthDays` is only passed as the fallback when 0 completed cycles exist.
   const cycleSummary = useMemo(
-    () => calculateCycleSummary(periodRecords, todayDate),
-    [periodRecords, todayDate],
+    () =>
+      calculateCycleSummary(periodRecords, todayDate, {
+        fallbackCycleLength: cyclePreferences.usualCycleLengthDays ?? undefined,
+        fallbackSource:
+          cyclePreferences.usualCycleLengthDays !== null
+            ? 'preference'
+            : 'default',
+        regularity: cyclePreferences.regularity,
+      }),
+    [periodRecords, todayDate, cyclePreferences],
   )
 
-  const periodStartDates = useMemo(
-    () => new Set(cycleSummary.validPeriods.map((period) => period.startDate)),
-    [cycleSummary.validPeriods],
+  const periodDates = useMemo(
+    () => expandEpisodeDates(periodRecords),
+    [periodRecords],
   )
 
   const estimatedWindow: EstimatedWindow | null = useMemo(() => {
-    const { windowStartDate, windowEndDate, usedFallbackDefault } =
+    const { windowStartDate, windowEndDate, fallbackSource } =
       cycleSummary.nextPeriodEstimate
     if (!windowStartDate || !windowEndDate) return null
 
     return {
       startDate: windowStartDate,
       endDate: windowEndDate,
-      isFallbackDefault: usedFallbackDefault,
+      fallbackSource,
     }
   }, [cycleSummary.nextPeriodEstimate])
 
@@ -130,11 +182,13 @@ function App() {
   function persistSnapshot(
     nextPeriodRecords: PeriodLogEntry[],
     nextLogsByDate: Record<DateString, DailyLogEntry>,
+    nextPreferences: CyclePreferences,
   ): boolean {
     const result = saveTrackerData({
       schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
       periodRecords: nextPeriodRecords,
       logsByDate: nextLogsByDate,
+      cyclePreferences: nextPreferences,
     })
 
     if (result.ok) {
@@ -146,8 +200,25 @@ function App() {
     return false
   }
 
-  function handleSavePeriod(entry: PeriodLogEntry): boolean {
-    // Defensive guard matching modal validation: reject invalid or future dates.
+  function handleOpenNewPeriodModal() {
+    setEditingPeriodRecord(null)
+    setIsLogPeriodOpen(true)
+  }
+
+  function handleOpenEditPeriodModal(record: PeriodLogEntry) {
+    setEditingPeriodRecord(record)
+    setIsLogPeriodOpen(true)
+  }
+
+  function handleClosePeriodModal() {
+    setIsLogPeriodOpen(false)
+    setEditingPeriodRecord(null)
+  }
+
+  function handleSavePeriod(
+    entry: PeriodLogEntry,
+    originalStartDate?: DateString,
+  ): boolean {
     if (
       !isValidDateString(entry.startDate) ||
       compareDateStrings(entry.startDate, todayDate) > 0
@@ -155,29 +226,225 @@ function App() {
       return false
     }
 
-    const existingIndex = periodRecords.findIndex(
-      (record) => record.startDate === entry.startDate,
-    )
-    const updatedExisting = existingIndex !== -1
+    if (
+      entry.endDate !== undefined &&
+      (!isValidDateString(entry.endDate) ||
+        compareDateStrings(entry.endDate, entry.startDate) < 0 ||
+        compareDateStrings(entry.endDate, todayDate) > 0)
+    ) {
+      return false
+    }
 
-    const nextPeriodRecords = updatedExisting
-      ? periodRecords.map((record, index) =>
-          index === existingIndex ? entry : record,
-        )
-      : [...periodRecords, entry]
+    const otherRecords =
+      originalStartDate !== undefined
+        ? periodRecords.filter((record) => record.startDate !== originalStartDate)
+        : periodRecords
 
-    // Keep current in-memory session functional even if storage fails.
+    if (
+      originalStartDate !== undefined &&
+      entry.startDate !== originalStartDate &&
+      otherRecords.some((record) => record.startDate === entry.startDate)
+    ) {
+      return false
+    }
+
+    if (otherRecords.some((record) => episodesOverlap(entry, record))) {
+      return false
+    }
+
+    let nextPeriodRecords: PeriodLogEntry[]
+    let action: SavedPeriodNotice['action']
+
+    if (originalStartDate !== undefined) {
+      action = 'updated'
+      nextPeriodRecords = periodRecords.map((record) =>
+        record.startDate === originalStartDate ? entry : record,
+      )
+    } else {
+      action = 'added'
+      nextPeriodRecords = [...periodRecords, entry]
+    }
+
     setPeriodRecords(nextPeriodRecords)
-    const persisted = persistSnapshot(nextPeriodRecords, logsByDate)
+    const persisted = persistSnapshot(
+      nextPeriodRecords,
+      logsByDate,
+      cyclePreferences,
+    )
 
-    // Never show a successful-save banner when persistence failed.
     if (persisted) {
-      setSavedNotice({ entry, updatedExisting })
+      const rangeText = entry.endDate
+        ? `${entry.startDate} – ${entry.endDate}`
+        : entry.startDate
+      setSavedNotice({
+        action,
+        label: `${rangeText} · ${entry.flow} flow`,
+      })
     } else {
       setSavedNotice(null)
     }
 
     return persisted
+  }
+
+  function handleExtendEpisode(
+    targetStartDate: DateString,
+    newEndDate: DateString,
+  ): boolean {
+    if (
+      !isValidDateString(targetStartDate) ||
+      !isValidDateString(newEndDate) ||
+      compareDateStrings(newEndDate, targetStartDate) < 0 ||
+      compareDateStrings(newEndDate, todayDate) > 0
+    ) {
+      return false
+    }
+
+    const nextPeriodRecords = periodRecords.map((record) => {
+      if (record.startDate !== targetStartDate) return record
+
+      const effectiveEnd =
+        record.endDate &&
+        compareDateStrings(record.endDate, newEndDate) > 0
+          ? record.endDate
+          : newEndDate
+
+      return { ...record, endDate: effectiveEnd }
+    })
+
+    setPeriodRecords(nextPeriodRecords)
+    const persisted = persistSnapshot(
+      nextPeriodRecords,
+      logsByDate,
+      cyclePreferences,
+    )
+
+    if (persisted) {
+      setSavedNotice({
+        action: 'extended',
+        label: `${targetStartDate} – ${newEndDate}`,
+      })
+    } else {
+      setSavedNotice(null)
+    }
+
+    return persisted
+  }
+
+  function handleMergeCloseGroup(group: CloseStartGroup): boolean {
+    const startDateSet = new Set(group.startDates)
+    const groupRecords = periodRecords
+      .filter((record) => startDateSet.has(record.startDate))
+      .sort((a, b) => compareDateStrings(a.startDate, b.startDate))
+
+    const earliest = groupRecords[0]
+    if (!earliest) return false
+
+    const mergedEpisode: PeriodLogEntry = {
+      startDate: group.suggestedStartDate,
+      endDate: group.suggestedEndDate,
+      flow: earliest.flow,
+    }
+
+    const nextPeriodRecords = [
+      ...periodRecords.filter((record) => !startDateSet.has(record.startDate)),
+      mergedEpisode,
+    ].sort((a, b) => compareDateStrings(a.startDate, b.startDate))
+
+    setPeriodRecords(nextPeriodRecords)
+    const persisted = persistSnapshot(
+      nextPeriodRecords,
+      logsByDate,
+      cyclePreferences,
+    )
+
+    if (persisted) {
+      setSavedNotice({
+        action: 'merged',
+        label: `${mergedEpisode.startDate} – ${mergedEpisode.endDate}`,
+      })
+    } else {
+      setSavedNotice(null)
+    }
+
+    return persisted
+  }
+
+  function handleDeletePeriod(startDate: DateString): boolean {
+    const nextPeriodRecords = periodRecords.filter(
+      (record) => record.startDate !== startDate,
+    )
+
+    setPeriodRecords(nextPeriodRecords)
+    const persisted = persistSnapshot(
+      nextPeriodRecords,
+      logsByDate,
+      cyclePreferences,
+    )
+
+    if (persisted) {
+      setSavedNotice({
+        action: 'deleted',
+        label: startDate,
+      })
+    } else {
+      setSavedNotice(null)
+    }
+
+    return persisted
+  }
+
+  function handleSaveCycleSetup(payload: {
+    preferences: CyclePreferences
+    lastPeriodStartDate: DateString | null
+  }) {
+    let nextPeriodRecords = periodRecords
+
+    if (
+      payload.lastPeriodStartDate &&
+      !periodRecords.some(
+        (record) => record.startDate === payload.lastPeriodStartDate,
+      )
+    ) {
+      nextPeriodRecords = [
+        ...periodRecords,
+        {
+          startDate: payload.lastPeriodStartDate,
+          flow: 'medium',
+        },
+      ]
+    }
+
+    setCyclePreferences(payload.preferences)
+    setPeriodRecords(nextPeriodRecords)
+    setIsCycleSetupOpen(false)
+
+    const persisted = persistSnapshot(
+      nextPeriodRecords,
+      logsByDate,
+      payload.preferences,
+    )
+
+    if (persisted) {
+      setSavedNotice({
+        action: 'setup',
+        label: payload.lastPeriodStartDate
+          ? `Preferences updated · added episode ${payload.lastPeriodStartDate}`
+          : 'Cycle setup preferences saved',
+      })
+    } else {
+      setSavedNotice(null)
+    }
+  }
+
+  function handleSkipCycleSetup() {
+    const skippedPreferences: CyclePreferences = {
+      ...cyclePreferences,
+      onboardingCompleted: true,
+    }
+    setCyclePreferences(skippedPreferences)
+    setIsCycleSetupOpen(false)
+    persistSnapshot(periodRecords, logsByDate, skippedPreferences)
   }
 
   function handleUpdateDailyLog(
@@ -199,7 +466,7 @@ function App() {
     }
 
     setLogsByDate(nextLogsByDate)
-    return persistSnapshot(periodRecords, nextLogsByDate)
+    return persistSnapshot(periodRecords, nextLogsByDate, cyclePreferences)
   }
 
   function handleConfirmDailyLogSave(date: DateString): boolean {
@@ -213,7 +480,7 @@ function App() {
       ? { ...logsByDate }
       : { ...logsByDate, [date]: current }
 
-    return persistSnapshot(periodRecords, nextLogsByDate)
+    return persistSnapshot(periodRecords, nextLogsByDate, cyclePreferences)
   }
 
   function handleClearAllData():
@@ -232,12 +499,30 @@ function App() {
 
     setPeriodRecords([])
     setLogsByDate({})
+    setCyclePreferences(createDefaultCyclePreferences(false))
     setSavedNotice(null)
     setStorageWarning(null)
     setStorageError(null)
     setLoggerResetKey((count) => count + 1)
 
     return { ok: true }
+  }
+
+  function getNoticeHeading(action: SavedPeriodNotice['action']): string {
+    switch (action) {
+      case 'added':
+        return 'Saved in your browser:'
+      case 'updated':
+        return 'Episode updated:'
+      case 'extended':
+        return 'Episode extended:'
+      case 'merged':
+        return 'Merged into one episode:'
+      case 'deleted':
+        return 'Episode deleted:'
+      case 'setup':
+        return 'Preferences saved:'
+    }
   }
 
   return (
@@ -253,36 +538,36 @@ function App() {
       <main className="lg:pl-64">
         <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <DashboardHeader
-            userName={SAMPLE_PROFILE_NAME}
+            displayName={cyclePreferences.displayName}
             dateLabel={todayLabel}
-            onOpenLogPeriod={() => setIsLogPeriodOpen(true)}
+            onOpenLogPeriod={handleOpenNewPeriodModal}
           />
 
-          {/* Restoration warning for corrupted, unsupported, or skipped stored records */}
+          {/* Restoration/migration warning */}
           {storageWarning && (
             <div
               role="alert"
-              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 px-4 py-3 text-sm text-lavender-700"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 px-4 py-3.5 text-sm text-plum-700"
             >
               <div className="flex items-start gap-2.5">
-                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-lavender-600" />
+                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
                 <span>{storageWarning.message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setStorageWarning(null)}
-                className="text-xs font-medium text-lavender-700 underline-offset-2 hover:underline"
+                className="text-xs font-semibold text-plum-700 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          {/* Persistence failure warning (blocked storage or quota exceeded) */}
+          {/* Persistence failure warning */}
           {storageError && (
             <div
               role="alert"
-              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blush-300 bg-blush-100/70 px-4 py-3 text-sm text-blush-700"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blush-300 bg-blush-100/70 px-4 py-3.5 text-sm text-blush-700"
             >
               <div className="flex items-start gap-2.5">
                 <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
@@ -291,32 +576,31 @@ function App() {
               <button
                 type="button"
                 onClick={() => setStorageError(null)}
-                className="text-xs font-medium text-blush-700 underline-offset-2 hover:underline"
+                className="text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          {/* Shows feedback only when saving in the Log Period modal persisted to localStorage */}
+          {/* Shows feedback only when changes persisted to localStorage */}
           {savedNotice && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blush-200/80 bg-blush-50 px-4 py-3 text-sm text-blush-700">
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blush-200 bg-blush-50 px-4 py-3.5 text-sm text-blush-700"
+            >
               <div className="flex items-center gap-2.5">
-                <CheckIcon className="h-4 w-4 shrink-0 text-blush-600" />
+                <CheckIcon className="h-4 w-4 shrink-0 text-blush-700" />
                 <span>
-                  {savedNotice.updatedExisting
-                    ? 'Updated period record in this browser:'
-                    : 'Saved period record in this browser:'}{' '}
-                  <strong className="font-semibold">
-                    {savedNotice.entry.startDate}
-                  </strong>{' '}
-                  · {savedNotice.entry.flow} flow
+                  {getNoticeHeading(savedNotice.action)}{' '}
+                  <strong className="font-semibold">{savedNotice.label}</strong>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSavedNotice(null)}
-                className="text-xs font-medium text-blush-600 underline-offset-2 hover:underline"
+                className="text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
@@ -332,7 +616,7 @@ function App() {
                     visibleMonth={visibleMonth}
                     todayDate={todayDate}
                     selectedDate={selectedDate}
-                    periodStartDates={periodStartDates}
+                    periodDates={periodDates}
                     estimatedWindow={estimatedWindow}
                     onSelectDate={setSelectedDate}
                     onPrevMonth={() =>
@@ -355,27 +639,43 @@ function App() {
                 </div>
               </div>
             </div>
+          ) : activeNav === 'history' ? (
+            <CycleHistoryView
+              records={periodRecords}
+              cycleSummary={cycleSummary}
+              onOpenLogPeriod={handleOpenNewPeriodModal}
+              onEditRecord={handleOpenEditPeriodModal}
+              onDeleteRecord={handleDeletePeriod}
+              onMergeCloseGroup={handleMergeCloseGroup}
+            />
           ) : activeNav === 'settings' ? (
             <PrivacySettingsCard
               periodCount={periodRecords.length}
               symptomLogCount={Object.keys(logsByDate).length}
+              cyclePreferences={cyclePreferences}
+              onOpenCycleSetup={() => setIsCycleSetupOpen(true)}
               onClearAllData={handleClearAllData}
             />
           ) : (
-            <Card className="p-8 text-center sm:p-12">
-              <Badge variant="lavender">Coming Soon</Badge>
-              <h2 className="mt-4 text-xl font-semibold text-ink">
-                {activeNavLabel} View
+            <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-lavender-50/40 to-blush-50/40 p-8 text-center sm:p-12">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender-100 text-plum-700">
+                <CrescentIcon className="h-6 w-6" />
+              </div>
+              <div className="mt-4">
+                <Badge variant="lavender">Jaldi aa raha hai ♡</Badge>
+              </div>
+              <h2 className="mt-3 font-serif text-2xl font-medium text-ink">
+                {activeNavLabel} space
               </h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-secondary">
-                This section is part of a future milestone. Switch back to
-                Dashboard to explore the cycle overview, calendar, and daily
-                symptom check-in.
+                Ye section abhi ban raha hai — no rush! Tab tak Dashboard aur
+                Cycle History mein apna cycle check-in aur episodes explore
+                karo.
               </p>
               <button
                 type="button"
                 onClick={() => setActiveNav('dashboard')}
-                className="mt-6 rounded-2xl border border-blush-200 bg-blush-50 px-5 py-2.5 text-sm font-medium text-blush-700 transition hover:bg-blush-100"
+                className="mt-6 min-h-[44px] rounded-2xl bg-blush-600 px-6 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
               >
                 Back to Dashboard
               </button>
@@ -384,13 +684,28 @@ function App() {
         </div>
       </main>
 
+      {/* Optional first-time Cycle Setup modal (also re-openable from Settings) */}
+      {isCycleSetupOpen && (
+        <CycleSetupModal
+          todayDate={todayDate}
+          initialPreferences={cyclePreferences}
+          hasExistingRecords={periodRecords.length > 0}
+          onSkip={handleSkipCycleSetup}
+          onClose={() => setIsCycleSetupOpen(false)}
+          onSave={handleSaveCycleSetup}
+        />
+      )}
+
       {/* Conditionally mounted so each open starts with fresh modal state */}
       {isLogPeriodOpen && (
         <LogPeriodModal
           defaultDate={selectedDate}
           todayDate={todayDate}
-          onClose={() => setIsLogPeriodOpen(false)}
+          existingRecords={periodRecords}
+          editingRecord={editingPeriodRecord}
+          onClose={handleClosePeriodModal}
           onSave={handleSavePeriod}
+          onExtendEpisode={handleExtendEpisode}
         />
       )}
     </div>

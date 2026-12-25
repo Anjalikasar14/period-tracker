@@ -7,6 +7,8 @@ import {
 } from '../data/mockData'
 import {
   TRACKER_STORAGE_SCHEMA_VERSION,
+  type CyclePreferences,
+  type CycleRegularity,
   type DailyLogEntry,
   type DateString,
   type FlowLevel,
@@ -26,12 +28,33 @@ const VALID_PERIOD_FLOW_LEVELS = new Set<string>(
 )
 const VALID_MOODS = new Set<string>(MOOD_OPTIONS.map((o) => o.value))
 const VALID_SYMPTOM_IDS = new Set<string>(SYMPTOM_OPTIONS.map((o) => o.id))
+const VALID_REGULARITIES = new Set<string>([
+  'regular',
+  'somewhat_irregular',
+  'often_irregular',
+  'unsure',
+])
+
+export const MAX_DISPLAY_NAME_LENGTH = 40
+
+export function createDefaultCyclePreferences(
+  onboardingCompleted = false,
+): CyclePreferences {
+  return {
+    displayName: null,
+    usualPeriodDurationDays: null,
+    usualCycleLengthDays: null,
+    regularity: null,
+    onboardingCompleted,
+  }
+}
 
 function createEmptyTrackerData(): StoredTrackerData {
   return {
     schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
     periodRecords: [],
     logsByDate: {},
+    cyclePreferences: createDefaultCyclePreferences(false),
   }
 }
 
@@ -49,6 +72,14 @@ function isValidPeriodFlowLevel(value: unknown): value is PeriodFlowLevel {
 
 function isValidMoodOption(value: unknown): value is MoodOption {
   return typeof value === 'string' && VALID_MOODS.has(value)
+}
+
+function isValidRegularity(value: unknown): value is CycleRegularity {
+  return typeof value === 'string' && VALID_REGULARITIES.has(value)
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1
 }
 
 function sanitizePeriodRecords(
@@ -175,6 +206,76 @@ function sanitizeLogsByDate(raw: unknown): {
   return { logsByDate, skippedCount }
 }
 
+function sanitizeCyclePreferences(
+  raw: unknown,
+  fallbackOnboardingCompleted: boolean,
+): { cyclePreferences: CyclePreferences; invalidFieldCount: number } {
+  if (!isPlainObject(raw)) {
+    return {
+      cyclePreferences: createDefaultCyclePreferences(
+        fallbackOnboardingCompleted,
+      ),
+      invalidFieldCount: raw === undefined ? 0 : 1,
+    }
+  }
+
+  let invalidFieldCount = 0
+
+  let displayName: string | null = null
+  if (raw.displayName === null || raw.displayName === undefined) {
+    displayName = null
+  } else if (typeof raw.displayName === 'string') {
+    const trimmed = raw.displayName.trim()
+    displayName =
+      trimmed.length > 0 ? trimmed.slice(0, MAX_DISPLAY_NAME_LENGTH) : null
+  } else {
+    invalidFieldCount += 1
+  }
+
+  let usualPeriodDurationDays: number | null = null
+  if (raw.usualPeriodDurationDays === null || raw.usualPeriodDurationDays === undefined) {
+    usualPeriodDurationDays = null
+  } else if (isPositiveInteger(raw.usualPeriodDurationDays)) {
+    usualPeriodDurationDays = raw.usualPeriodDurationDays
+  } else {
+    invalidFieldCount += 1
+  }
+
+  let usualCycleLengthDays: number | null = null
+  if (raw.usualCycleLengthDays === null || raw.usualCycleLengthDays === undefined) {
+    usualCycleLengthDays = null
+  } else if (isPositiveInteger(raw.usualCycleLengthDays)) {
+    usualCycleLengthDays = raw.usualCycleLengthDays
+  } else {
+    invalidFieldCount += 1
+  }
+
+  let regularity: CycleRegularity | null = null
+  if (raw.regularity === null || raw.regularity === undefined) {
+    regularity = null
+  } else if (isValidRegularity(raw.regularity)) {
+    regularity = raw.regularity
+  } else {
+    invalidFieldCount += 1
+  }
+
+  const onboardingCompleted =
+    typeof raw.onboardingCompleted === 'boolean'
+      ? raw.onboardingCompleted
+      : fallbackOnboardingCompleted
+
+  return {
+    cyclePreferences: {
+      displayName,
+      usualPeriodDurationDays,
+      usualCycleLengthDays,
+      regularity,
+      onboardingCompleted,
+    },
+    invalidFieldCount,
+  }
+}
+
 function classifyStorageError(error: unknown): StorageError {
   if (
     error instanceof DOMException &&
@@ -204,9 +305,8 @@ function classifyStorageError(error: unknown): StorageError {
 }
 
 /**
- * Loads and validates locally stored tracker data without logging personal records.
- * Returns a warning whenever stored data is corrupted, unsupported, unavailable,
- * or partially skipped during validation.
+ * Loads, migrates (v1 -> v2), and validates locally stored tracker data without
+ * silently deleting or merging records or logging personal data to the console.
  */
 export function loadTrackerData(todayDate: DateString): {
   data: StoredTrackerData
@@ -256,7 +356,9 @@ export function loadTrackerData(todayDate: DateString): {
     }
   }
 
-  if (parsed.schemaVersion !== TRACKER_STORAGE_SCHEMA_VERSION) {
+  const version = parsed.schemaVersion
+
+  if (version !== 1 && version !== TRACKER_STORAGE_SCHEMA_VERSION) {
     return {
       data: createEmptyTrackerData(),
       warning: {
@@ -269,6 +371,20 @@ export function loadTrackerData(todayDate: DateString): {
 
   const periodResult = sanitizePeriodRecords(parsed.periodRecords, todayDate)
   const logResult = sanitizeLogsByDate(parsed.logsByDate)
+
+  // Safe v1 -> v2 migration: never fabricates end dates, never deletes/merges records.
+  const isMigratedFromV1 = version === 1
+  const preferencesResult = isMigratedFromV1
+    ? {
+        cyclePreferences: createDefaultCyclePreferences(
+          periodResult.periodRecords.length > 0,
+        ),
+        invalidFieldCount: 0,
+      }
+    : sanitizeCyclePreferences(
+        parsed.cyclePreferences,
+        periodResult.periodRecords.length > 0,
+      )
 
   const warningParts: string[] = []
 
@@ -292,26 +408,41 @@ export function loadTrackerData(todayDate: DateString): {
     warningParts.push(`${logResult.skippedCount} invalid symptom log ${noun}`)
   }
 
-  const warning: StorageWarning | null =
-    warningParts.length > 0
-      ? {
-          kind: 'partial-invalid',
-          message: `Some stored items were skipped during validation: ${warningParts.join(', ')}.`,
-        }
-      : null
+  if (preferencesResult.invalidFieldCount > 0) {
+    const noun =
+      preferencesResult.invalidFieldCount === 1 ? 'preference' : 'preferences'
+    warningParts.push(
+      `${preferencesResult.invalidFieldCount} invalid cycle setup ${noun}`,
+    )
+  }
+
+  let warning: StorageWarning | null = null
+  if (warningParts.length > 0) {
+    warning = {
+      kind: 'partial-invalid',
+      message: `${isMigratedFromV1 ? 'Upgraded storage from v1 to v2 (no records were merged or deleted). ' : ''}Some stored items were skipped during validation: ${warningParts.join(', ')}.`,
+    }
+  } else if (isMigratedFromV1) {
+    warning = {
+      kind: 'migrated-v1',
+      message:
+        'Your existing v1 records and symptom logs were safely loaded into the v2 episode format. No records were deleted or merged automatically — you can review closely spaced dates in Cycle History.',
+    }
+  }
 
   return {
     data: {
       schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
       periodRecords: periodResult.periodRecords,
       logsByDate: logResult.logsByDate,
+      cyclePreferences: preferencesResult.cyclePreferences,
     },
     warning,
   }
 }
 
 /**
- * Persists tracker data to browser localStorage.
+ * Persists tracker data (schema v2) to browser localStorage.
  * Never logs personal tracking records to the console.
  */
 export function saveTrackerData(
@@ -326,7 +457,8 @@ export function saveTrackerData(
 }
 
 /**
- * Removes all locally stored tracker data from this browser.
+ * Removes all locally stored tracker data (records, symptom logs, and preferences)
+ * from this browser.
  */
 export function clearTrackerData():
   | { ok: true }

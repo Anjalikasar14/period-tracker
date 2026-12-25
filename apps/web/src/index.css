@@ -1,45 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  /* Warm off-white & neutral surfaces */
-  --color-canvas: #fbf8f6;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f6f0ed;
-  --color-border-soft: #eee5e1;
-  --color-border-strong: #dfd2cd;
+  /* Warm ivory & soft cream surfaces */
+  --color-canvas: #faf6f2;
+  --color-surface: #fffdfa;
+  --color-surface-muted: #f4ece7;
+  --color-border-soft: #e8dcd6;
+  --color-border-strong: #d8c7c0;
 
-  /* Warm charcoal text palette */
-  --color-ink: #2f282c;
-  --color-ink-secondary: #5e5359;
-  --color-ink-muted: #7f7379;
+  /* Deep warm espresso-charcoal ink palette (WCAG AA compliant) */
+  --color-ink: #2e2326;
+  --color-ink-secondary: #5c4d52;
+  --color-ink-muted: #6f6066;
 
-  /* Soft blush pink (primary accent) */
-  --color-blush-50: #fdf4f6;
-  --color-blush-100: #fae6eb;
-  --color-blush-200: #f5cdd7;
-  --color-blush-300: #eba6b8;
-  --color-blush-400: #de7e97;
-  --color-blush-500: #c95f7b;
-  --color-blush-600: #b14a66;
-  --color-blush-700: #933b53;
+  /* Dusty rose & blush pink (primary accent) */
+  --color-blush-50: #fbf0f3;
+  --color-blush-100: #f5dce2;
+  --color-blush-200: #e9bac6;
+  --color-blush-300: #d68ea1;
+  --color-blush-400: #c16b82;
+  --color-blush-500: #a84a63;
+  --color-blush-600: #a84a63;
+  --color-blush-700: #8f3b52;
 
-  /* Muted lavender (secondary accent) */
-  --color-lavender-50: #f7f4fb;
-  --color-lavender-100: #eee8f6;
-  --color-lavender-200: #ded3ec;
-  --color-lavender-300: #c4b3dc;
-  --color-lavender-400: #a58fc7;
-  --color-lavender-500: #876eae;
-  --color-lavender-600: #6e5694;
-  --color-lavender-700: #594479;
+  /* Muted lavender & soft plum (secondary accent) */
+  --color-lavender-50: #f5f1fa;
+  --color-lavender-100: #e9e1f4;
+  --color-lavender-200: #d4c5e8;
+  --color-lavender-300: #b59fd3;
+  --color-lavender-400: #9378b9;
+  --color-lavender-500: #634b82;
+  --color-lavender-600: #634b82;
+  --color-lavender-700: #4e3a69;
 
-  /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Soft plum aliases for semantic clarity */
+  --color-plum-600: #634b82;
+  --color-plum-700: #4e3a69;
 
-  /* Soft elevation */
-  --shadow-soft: 0 1px 2px rgba(47, 40, 44, 0.04), 0 8px 24px -12px rgba(139, 98, 110, 0.12);
-  --shadow-card: 0 1px 3px rgba(47, 40, 44, 0.03), 0 6px 20px -10px rgba(110, 86, 148, 0.09);
-  --shadow-modal: 0 20px 50px -12px rgba(47, 40, 44, 0.22);
+  /* Editorial serif + modern sans pairing */
+  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Whisper-soft warm elevation */
+  --shadow-soft: 0 2px 6px rgba(46, 35, 38, 0.05), 0 10px 28px -12px rgba(143, 59, 82, 0.16);
+  --shadow-card: 0 1px 2px rgba(46, 35, 38, 0.03), 0 8px 24px -14px rgba(99, 75, 130, 0.12);
+  --shadow-modal: 0 24px 60px -16px rgba(46, 35, 38, 0.28);
 }
 
 @layer base {
@@ -58,7 +63,18 @@
     color: var(--color-ink);
   }
 
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    font-feature-settings: 'liga' 1, 'kern' 1;
+  }
+
   button {
     cursor: pointer;
+  }
+
+  :is(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-blush-600);
+    outline-offset: 2px;
   }
 }

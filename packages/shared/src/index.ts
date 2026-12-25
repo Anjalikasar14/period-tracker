@@ -1,14 +1,18 @@
 export {
   CYCLE_PREDICTION_DISCLAIMER,
+  type CloseStartGroup,
   type CycleConfidence,
   type CycleDataIssues,
   type CycleInterval,
+  type CycleRegularity,
   type CycleSummary,
   type DateString,
   type EstimateNextPeriodOptions,
+  type FallbackSource,
   type FlowLevel,
   type NextPeriodEstimate,
   type NormalizePeriodOptions,
+  type OverlappingPeriodPair,
   type PeriodFlowLevel,
   type PeriodRecord,
 } from './types.js'
@@ -24,6 +28,7 @@ export {
 } from './dateUtils.js'
 
 export {
+  CLOSE_START_REVIEW_GAP_DAYS,
   DEFAULT_FALLBACK_CYCLE_LENGTH,
   FALLBACK_WINDOW_BUFFER_DAYS,
   LIMITED_HISTORY_MIN_BUFFER_DAYS,
@@ -33,7 +38,10 @@ export {
   calculateCurrentCycleDay,
   calculateCycleIntervals,
   calculateCycleSummary,
+  calculatePeriodDuration,
+  episodesOverlap,
   estimateNextPeriod,
+  findCloseStartGroups,
   normalizePeriodRecords,
   validateFallbackCycleLength,
 } from './cycleEngine.js'

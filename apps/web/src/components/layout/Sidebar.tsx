@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NAV_ITEMS } from '../../data/mockData'
 import type { NavId } from '../../types/tracker'
 import {
@@ -48,16 +49,18 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col justify-between p-5">
       <div>
-        <div className="flex items-center justify-between px-2 pb-7">
+        <div className="flex items-center justify-between px-2 pb-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blush-100 text-blush-600 shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blush-100 text-blush-700 ring-1 ring-blush-200/70">
               <DropletIcon className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-base font-semibold tracking-tight text-ink">
+              <p className="font-serif text-[17px] font-medium tracking-tight text-ink">
                 Period Tracker
               </p>
-              <p className="text-xs text-ink-muted">Calm cycle journal</p>
+              <p className="text-[11px] text-ink-muted">
+                Your gentle cycle space
+              </p>
             </div>
           </div>
 
@@ -66,7 +69,7 @@ function SidebarContent({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="rounded-xl p-2 text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
             >
               <CloseIcon className="h-5 w-5" />
             </button>
@@ -86,16 +89,16 @@ function SidebarContent({
                   onCloseMobile()
                 }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
+                className={`flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
                   isActive
-                    ? 'bg-blush-50 text-blush-700 ring-1 ring-blush-200/80'
-                    : 'text-ink-secondary hover:bg-surface-muted hover:text-ink'
+                    ? 'bg-blush-50 text-blush-700 ring-1 ring-blush-200'
+                    : 'text-ink-secondary hover:bg-surface-muted/80 hover:text-ink'
                 }`}
               >
                 <NavIcon
                   id={item.id}
                   className={`h-[18px] w-[18px] ${
-                    isActive ? 'text-blush-600' : 'text-ink-muted'
+                    isActive ? 'text-blush-700' : 'text-ink-muted'
                   }`}
                 />
                 <span>{item.label}</span>
@@ -105,12 +108,11 @@ function SidebarContent({
         </nav>
       </div>
 
-      <div className="rounded-2xl border border-lavender-200/70 bg-lavender-50/80 p-4">
-        <p className="text-xs font-semibold text-lavender-700">
-          Local Browser Storage
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-          Stored unencrypted in this browser only. Never sent to a server.
+      <div className="rounded-2xl border border-lavender-200 bg-lavender-50/90 p-4">
+        <p className="text-xs font-semibold text-plum-700">Private &amp; Local</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+          Ye data sirf tumhare browser mein saved hai (unencrypted). Kahi bahar
+          nahi jaata.
         </p>
         <button
           type="button"
@@ -118,9 +120,9 @@ function SidebarContent({
             onSelectNav('settings')
             onCloseMobile()
           }}
-          className="mt-2.5 text-xs font-medium text-lavender-700 underline-offset-2 hover:underline"
+          className="mt-3 min-h-[32px] text-xs font-semibold text-plum-700 underline-offset-4 hover:underline"
         >
-          Manage local data
+          Data manage karo →
         </button>
       </div>
     </div>
@@ -134,15 +136,30 @@ export function Sidebar({
   onToggleMobile,
   onCloseMobile,
 }: SidebarProps) {
+  useEffect(() => {
+    if (!isMobileOpen) return
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onCloseMobile()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isMobileOpen, onCloseMobile])
+
   return (
     <>
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-soft bg-surface/90 px-4 py-3 backdrop-blur-md lg:hidden">
+      {/* Mobile sticky top bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush-100 text-blush-600">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush-100 text-blush-700">
             <DropletIcon className="h-4 w-4" />
           </div>
-          <span className="text-sm font-semibold text-ink">Period Tracker</span>
+          <span className="font-serif text-base font-medium text-ink">
+            Period Tracker
+          </span>
         </div>
 
         <button
@@ -150,7 +167,7 @@ export function Sidebar({
           onClick={onToggleMobile}
           aria-label="Open navigation menu"
           aria-expanded={isMobileOpen}
-          className="rounded-xl border border-border-soft bg-surface p-2 text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
         >
           <MenuIcon className="h-5 w-5" />
         </button>
@@ -163,7 +180,7 @@ export function Sidebar({
             type="button"
             aria-label="Close navigation overlay"
             onClick={onCloseMobile}
-            className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
           />
           <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-border-soft bg-surface shadow-modal">
             <SidebarContent

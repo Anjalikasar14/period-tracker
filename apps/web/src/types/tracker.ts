@@ -1,16 +1,22 @@
 import type {
+  CloseStartGroup,
   CycleConfidence,
+  CycleRegularity,
   CycleSummary,
   DateString,
+  FallbackSource,
   FlowLevel,
   PeriodFlowLevel,
   PeriodRecord,
 } from '@period-tracker/shared'
 
 export type {
+  CloseStartGroup,
   CycleConfidence,
+  CycleRegularity,
   CycleSummary,
   DateString,
+  FallbackSource,
   FlowLevel,
   PeriodFlowLevel,
   PeriodRecord,
@@ -35,7 +41,7 @@ export type CalendarMonth = {
 export type EstimatedWindow = {
   startDate: DateString
   endDate: DateString
-  isFallbackDefault: boolean
+  fallbackSource: FallbackSource
 }
 
 export type CycleOverviewData = {
@@ -70,20 +76,41 @@ export type DailyLogEntry = {
   symptoms: string[]
 }
 
+/**
+ * Represents one menstrual period episode (not an individual bleeding day).
+ * `flow` stores the overall flow for the episode.
+ */
 export type PeriodLogEntry = PeriodRecord & {
   flow: PeriodFlowLevel
 }
 
-export const TRACKER_STORAGE_SCHEMA_VERSION = 1 as const
+/**
+ * User-supplied setup preferences stored separately from actual historical period episodes.
+ */
+export type CyclePreferences = {
+  displayName: string | null
+  usualPeriodDurationDays: number | null
+  usualCycleLengthDays: number | null
+  regularity: CycleRegularity | null
+  onboardingCompleted: boolean
+}
+
+export const TRACKER_STORAGE_SCHEMA_VERSION = 2 as const
 
 export type StoredTrackerData = {
   schemaVersion: typeof TRACKER_STORAGE_SCHEMA_VERSION
   periodRecords: PeriodLogEntry[]
   logsByDate: Record<DateString, DailyLogEntry>
+  cyclePreferences: CyclePreferences
 }
 
 export type StorageWarning = {
-  kind: 'corrupted' | 'unsupported-version' | 'partial-invalid' | 'unavailable'
+  kind:
+    | 'corrupted'
+    | 'unsupported-version'
+    | 'partial-invalid'
+    | 'unavailable'
+    | 'migrated-v1'
   message: string
 }
 

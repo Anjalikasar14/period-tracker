@@ -6,20 +6,23 @@ import {
 } from './dateUtils.js'
 import {
   CYCLE_PREDICTION_DISCLAIMER,
+  type CloseStartGroup,
   type CycleConfidence,
   type CycleDataIssues,
   type CycleInterval,
+  type CycleRegularity,
   type CycleSummary,
   type DateString,
   type EstimateNextPeriodOptions,
   type NextPeriodEstimate,
   type NormalizePeriodOptions,
+  type OverlappingPeriodPair,
   type PeriodRecord,
 } from './types.js'
 
 /**
  * Default fallback cycle length (in days) used ONLY when exactly one valid period
- * start date is recorded (0 completed cycles).
+ * start date is recorded (0 completed cycles) and no user preference is supplied.
  */
 export const DEFAULT_FALLBACK_CYCLE_LENGTH = 28
 
@@ -37,6 +40,12 @@ export const FALLBACK_WINDOW_BUFFER_DAYS = 4
 export const MIN_HISTORY_WINDOW_BUFFER_DAYS = 1
 export const LIMITED_HISTORY_MIN_BUFFER_DAYS = 3
 export const MAX_WINDOW_BUFFER_DAYS = 7
+
+/**
+ * Default threshold (in days) for **non-destructive review suggestions** only.
+ * Not a medical rule; records within this gap are never automatically merged or deleted.
+ */
+export const CLOSE_START_REVIEW_GAP_DAYS = 10
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
@@ -57,7 +66,176 @@ export function validateFallbackCycleLength(value: number): number {
 }
 
 /**
- * Computes the rounded arithmetic mean of a non-empty array of numbers.
+ * Computes the inclusive duration (in calendar days) of a single period episode.
+ * Example: `2026-12-20` to `2026-12-25` = `6` days; same start/end = `1` day.
+ * Returns `null` when `endDate` is missing, invalid, or before `startDate`.
+ */
+export function calculatePeriodDuration(record: PeriodRecord): number | null {
+  if (!record.endDate) return null
+  if (
+    !isValidDateString(record.startDate) ||
+    !isValidDateString(record.endDate)
+  ) {
+    return null
+  }
+
+  const diff = diffInDays(record.startDate, record.endDate)
+  if (diff < 0) return null
+
+  return diff + 1
+}
+
+/**
+ * Returns `true` if two period episodes have overlapping inclusive calendar ranges.
+ * An episode without an `endDate` occupies its `startDate` day for overlap checking.
+ */
+export function episodesOverlap(a: PeriodRecord, b: PeriodRecord): boolean {
+  if (
+    !isValidDateString(a.startDate) ||
+    !isValidDateString(b.startDate)
+  ) {
+    return false
+  }
+
+  const aEnd =
+    a.endDate &&
+    isValidDateString(a.endDate) &&
+    compareDateStrings(a.endDate, a.startDate) >= 0
+      ? a.endDate
+      : a.startDate
+
+  const bEnd =
+    b.endDate &&
+    isValidDateString(b.endDate) &&
+    compareDateStrings(b.endDate, b.startDate) >= 0
+      ? b.endDate
+      : b.startDate
+
+  return (
+    compareDateStrings(a.startDate, bEnd) <= 0 &&
+    compareDateStrings(b.startDate, aEnd) <= 0
+  )
+}
+
+function findOverlappingPairs(
+  sortedPeriods: readonly PeriodRecord[],
+): OverlappingPeriodPair[] {
+  const pairs: OverlappingPeriodPair[] = []
+
+  for (let i = 0; i < sortedPeriods.length - 1; i += 1) {
+    const current = sortedPeriods[i]
+    if (!current) continue
+
+    for (let j = i + 1; j < sortedPeriods.length; j += 1) {
+      const candidate = sortedPeriods[j]
+      if (!candidate) continue
+
+      if (episodesOverlap(current, candidate)) {
+        pairs.push({
+          firstStartDate: current.startDate,
+          secondStartDate: candidate.startDate,
+        })
+      } else {
+        break
+      }
+    }
+  }
+
+  return pairs
+}
+
+/**
+ * Identifies groups of consecutive sorted period start dates separated by at most
+ * `maxGapDays` calendar days (default `10`).
+ *
+ * IMPORTANT: This is strictly a **non-destructive review suggestion** helper.
+ * It is NOT a medical rule and never modifies, merges, or deletes records.
+ */
+export function findCloseStartGroups(
+  sortedPeriods: readonly PeriodRecord[],
+  maxGapDays: number = CLOSE_START_REVIEW_GAP_DAYS,
+): CloseStartGroup[] {
+  if (!Number.isInteger(maxGapDays) || maxGapDays < 1) {
+    throw new RangeError(
+      `Invalid maxGapDays "${String(maxGapDays)}". Expected a positive integer (>= 1).`,
+    )
+  }
+
+  const valid = sortedPeriods.filter((record) =>
+    isValidDateString(record.startDate),
+  )
+  const ordered = [...valid].sort((a, b) =>
+    compareDateStrings(a.startDate, b.startDate),
+  )
+
+  const groups: CloseStartGroup[] = []
+  let currentGroup: PeriodRecord[] = []
+
+  for (const record of ordered) {
+    const prev = currentGroup[currentGroup.length - 1]
+
+    if (!prev) {
+      currentGroup = [record]
+      continue
+    }
+
+    const prevEffectiveEnd =
+      prev.endDate &&
+      isValidDateString(prev.endDate) &&
+      compareDateStrings(prev.endDate, prev.startDate) >= 0
+        ? prev.endDate
+        : prev.startDate
+
+    const gapFromStart = diffInDays(prev.startDate, record.startDate)
+    const gapFromEnd = diffInDays(prevEffectiveEnd, record.startDate)
+
+    if (gapFromStart <= maxGapDays || gapFromEnd <= 0) {
+      currentGroup.push(record)
+    } else {
+      if (currentGroup.length >= 2) {
+        groups.push(toCloseStartGroup(currentGroup))
+      }
+      currentGroup = [record]
+    }
+  }
+
+  if (currentGroup.length >= 2) {
+    groups.push(toCloseStartGroup(currentGroup))
+  }
+
+  return groups
+}
+
+function toCloseStartGroup(records: readonly PeriodRecord[]): CloseStartGroup {
+  const startDates = records.map((record) => record.startDate)
+  const suggestedStartDate = startDates[0] ?? ''
+
+  let suggestedEndDate = suggestedStartDate
+  for (const record of records) {
+    const effectiveEnd =
+      record.endDate &&
+      isValidDateString(record.endDate) &&
+      compareDateStrings(record.endDate, record.startDate) >= 0
+        ? record.endDate
+        : record.startDate
+
+    if (
+      !suggestedEndDate ||
+      compareDateStrings(effectiveEnd, suggestedEndDate) > 0
+    ) {
+      suggestedEndDate = effectiveEnd
+    }
+  }
+
+  return {
+    startDates,
+    suggestedStartDate,
+    suggestedEndDate,
+  }
+}
+
+/**
+ * Computes the arithmetic mean of a non-empty array of numbers.
  */
 function calculateMean(values: number[]): number {
   const sum = values.reduce((total, current) => total + current, 0)
@@ -79,7 +257,7 @@ function calculateVariabilityDays(values: number[]): number | null {
 }
 
 /**
- * Validates, deduplicates, and chronologically sorts period records.
+ * Validates, deduplicates, and chronologically sorts period episode records.
  *
  * Rules:
  * - Records with invalid `startDate` are excluded and reported in `issues.invalidRecords`.
@@ -89,6 +267,8 @@ function calculateVariabilityDays(values: number[]): number | null {
  *   `issues.futureStartDates` so they do not affect current-cycle calculations.
  * - Duplicate `startDate`s are collapsed into one entry (preferring a record with a valid
  *   `endDate`) and listed in `issues.duplicateStartDates`.
+ * - Overlapping distinct episodes are preserved (never silently deleted) and listed in
+ *   `issues.overlappingPeriods`.
  */
 export function normalizePeriodRecords(
   records: readonly PeriodRecord[],
@@ -103,6 +283,7 @@ export function normalizePeriodRecords(
     invalidEndDates: [],
     duplicateStartDates: [],
     futureStartDates: [],
+    overlappingPeriods: [],
   }
 
   const byStartDate = new Map<DateString, PeriodRecord>()
@@ -157,33 +338,43 @@ export function normalizePeriodRecords(
     compareDateStrings(a.startDate, b.startDate),
   )
 
+  issues.overlappingPeriods = findOverlappingPairs(validPeriods)
+
   return { validPeriods, issues }
 }
 
 /**
- * Calculates consecutive cycle intervals from sorted, deduplicated period records.
- * `lengthDays` is the calendar-day difference between one `startDate` and the next.
- * Keeps all valid positive intervals without making medical assumptions.
+ * Calculates consecutive cycle intervals between distinct, **non-overlapping**
+ * period episodes from sorted, deduplicated records.
+ *
+ * `lengthDays` is the calendar-day difference between one episode's `startDate`
+ * and the next non-overlapping episode's `startDate`.
  */
 export function calculateCycleIntervals(
   sortedPeriods: readonly PeriodRecord[],
 ): CycleInterval[] {
   const intervals: CycleInterval[] = []
+  let anchor = sortedPeriods[0]
 
-  for (let i = 0; i < sortedPeriods.length - 1; i += 1) {
-    const current = sortedPeriods[i]
-    const next = sortedPeriods[i + 1]
+  for (let i = 1; i < sortedPeriods.length; i += 1) {
+    const next = sortedPeriods[i]
+    if (!anchor || !next) continue
 
-    if (!current || !next) continue
+    if (episodesOverlap(anchor, next)) {
+      // Never calculate a cycle interval between overlapping records belonging to one episode window.
+      continue
+    }
 
-    const lengthDays = diffInDays(current.startDate, next.startDate)
+    const lengthDays = diffInDays(anchor.startDate, next.startDate)
     if (lengthDays <= 0) continue
 
     intervals.push({
-      startDate: current.startDate,
+      startDate: anchor.startDate,
       nextStartDate: next.startDate,
       lengthDays,
     })
+
+    anchor = next
   }
 
   return intervals
@@ -208,7 +399,8 @@ export function calculateCurrentCycleDay(
 }
 
 /**
- * Determines confidence based on number of completed cycles and historical variability.
+ * Determines confidence based on number of completed cycles, historical variability,
+ * and optional self-reported regularity.
  *
  * NOTE: `'high'` means **historical consistency only** — it does NOT imply medical
  * reliability, guaranteed cycle phases, or exact prediction accuracy.
@@ -216,14 +408,20 @@ export function calculateCurrentCycleDay(
 function classifyConfidence(
   cycleCount: number,
   variabilityDays: number | null,
+  regularity?: CycleRegularity | null,
 ): CycleConfidence {
   if (cycleCount <= 0) return 'low'
   if (cycleCount <= 2) return 'low'
+  if (regularity === 'often_irregular') return 'low'
 
   const spread = variabilityDays ?? 0
   if (spread > 5) return 'low'
 
-  if (cycleCount >= MAX_RECENT_CYCLES_FOR_AVERAGE && spread <= 2) {
+  if (
+    cycleCount >= MAX_RECENT_CYCLES_FOR_AVERAGE &&
+    spread <= 2 &&
+    regularity !== 'somewhat_irregular'
+  ) {
     return 'high'
   }
 
@@ -231,22 +429,13 @@ function classifyConfidence(
 }
 
 /**
- * Estimates the next period start date and window from normalized periods and cycle intervals.
+ * Estimates the next period start date and window from normalized period episodes
+ * and completed cycle intervals.
  *
  * Exact window calculation formula:
  * - `estimatedStartDate = addDays(latestPeriodStartDate, estimatedCycleLength)`
  * - `windowStartDate = addDays(estimatedStartDate, -windowBufferDays)`
  * - `windowEndDate = addDays(estimatedStartDate, +windowBufferDays)`
- *
- * Buffer (`windowBufferDays`) rules:
- * - **0 valid periods:** no estimate (`null` dates, `confidence: 'insufficient'`).
- * - **1 valid period (0 completed cycles):** uses validated `fallbackCycleLength` (default `28`),
- *   marked as `usedFallbackDefault: true`, `confidence: 'low'`, `windowBufferDays = 4`
- *   (`±4` days). Clearly explained as a default estimate due to insufficient history.
- * - **1–2 completed cycles:** `confidence: 'low'`,
- *   `windowBufferDays = clamp(max(variabilityDays ?? 0, 3), 3, 7)` (at least `±3` days).
- * - **3+ completed cycles:** uses up to the last 6 completed cycles,
- *   `windowBufferDays = clamp(variabilityDays ?? 0, 1, 7)` (at least `±1` day).
  */
 export function estimateNextPeriod(
   validPeriods: readonly PeriodRecord[],
@@ -256,6 +445,8 @@ export function estimateNextPeriod(
   const fallbackCycleLength = validateFallbackCycleLength(
     options.fallbackCycleLength ?? DEFAULT_FALLBACK_CYCLE_LENGTH,
   )
+  const fallbackSource = options.fallbackSource ?? 'default'
+  const regularity = options.regularity ?? null
 
   const latestPeriod = validPeriods[validPeriods.length - 1]
 
@@ -270,6 +461,7 @@ export function estimateNextPeriod(
       confidence: 'insufficient',
       basedOnCycles: 0,
       usedFallbackDefault: false,
+      fallbackSource: 'none',
       explanation:
         'Insufficient history: record at least one period start date to see an estimate.',
       disclaimer: CYCLE_PREDICTION_DISCLAIMER,
@@ -283,6 +475,11 @@ export function estimateNextPeriod(
     )
     const windowBufferDays = FALLBACK_WINDOW_BUFFER_DAYS
 
+    const explanation =
+      fallbackSource === 'preference'
+        ? `Starting estimate based on your usual cycle-length preference (${fallbackCycleLength} days, ±${windowBufferDays} days) because no completed cycle history is recorded yet. Not historical data or a reliable prediction.`
+        : `Default estimate based on insufficient history: only 1 recorded period exists, so a ${fallbackCycleLength}-day default interval (±${windowBufferDays} days) is used. This is not a reliable prediction.`
+
     return {
       estimatedStartDate,
       windowStartDate: addDays(estimatedStartDate, -windowBufferDays),
@@ -293,7 +490,8 @@ export function estimateNextPeriod(
       confidence: 'low',
       basedOnCycles: 0,
       usedFallbackDefault: true,
-      explanation: `Default estimate based on insufficient history: only 1 recorded period exists, so a ${fallbackCycleLength}-day default interval (±${windowBufferDays} days) is used. This is not a reliable prediction.`,
+      fallbackSource,
+      explanation,
       disclaimer: CYCLE_PREDICTION_DISCLAIMER,
     }
   }
@@ -316,7 +514,11 @@ export function estimateNextPeriod(
           MAX_WINDOW_BUFFER_DAYS,
         )
 
-  const confidence = classifyConfidence(recentCycles.length, variabilityDays)
+  const confidence = classifyConfidence(
+    recentCycles.length,
+    variabilityDays,
+    regularity,
+  )
   const estimatedStartDate = addDays(
     latestPeriod.startDate,
     estimatedCycleLength,
@@ -328,7 +530,9 @@ export function estimateNextPeriod(
   const consistencyNote =
     confidence === 'high'
       ? ' Historical consistency only — not a guarantee of accuracy.'
-      : ''
+      : regularity === 'often_irregular' || regularity === 'somewhat_irregular'
+        ? ' Adjusted for your self-reported cycle regularity.'
+        : ''
 
   return {
     estimatedStartDate,
@@ -340,6 +544,7 @@ export function estimateNextPeriod(
     confidence,
     basedOnCycles: recentCycles.length,
     usedFallbackDefault: false,
+    fallbackSource: 'none',
     explanation: `Based on your last ${recentCycles.length} completed ${cycleLabel} averaging ${estimatedCycleLength} days (±${windowBufferDays}-day window).${consistencyNote}`,
     disclaimer: CYCLE_PREDICTION_DISCLAIMER,
   }
@@ -373,6 +578,8 @@ export function calculateCycleSummary(
   const currentCycleDay = calculateCurrentCycleDay(latestPeriodStartDate, today)
   const nextPeriodEstimate = estimateNextPeriod(validPeriods, cycles, {
     fallbackCycleLength,
+    fallbackSource: options.fallbackSource,
+    regularity: options.regularity,
   })
 
   return {
