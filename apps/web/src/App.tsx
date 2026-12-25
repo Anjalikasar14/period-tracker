@@ -14,6 +14,7 @@ import { LogPeriodModal } from './components/dashboard/LogPeriodModal'
 import { PeriodCalendar } from './components/dashboard/PeriodCalendar'
 import { SymptomLogger } from './components/dashboard/SymptomLogger'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
+import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
 import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
@@ -868,6 +869,16 @@ function App() {
               onEditRecord={handleOpenEditPeriodModal}
               onDeleteRecord={handleDeletePeriod}
               onMergeCloseGroup={handleMergeCloseGroup}
+            />
+          ) : activeNav === 'insights' ? (
+            <InsightsView
+              periodRecords={periodRecords}
+              cycleSummary={cycleSummary}
+              logsByDate={logsByDate}
+              showOvulationEstimates={cyclePreferences.showOvulationEstimates}
+              onOpenLogPeriod={() => handleOpenNewPeriodModal()}
+              onOpenCalendar={() => setActiveNav('calendar')}
+              onOpenProfile={() => setActiveNav('profile')}
             />
           ) : activeNav === 'profile' ? (
             <MyProfileCard
