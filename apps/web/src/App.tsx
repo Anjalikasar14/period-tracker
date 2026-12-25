@@ -22,6 +22,7 @@ import { DataBackupCard } from './components/settings/DataBackupCard'
 import { MyProfileCard } from './components/settings/MyProfileCard'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
+import { ButterBlossom } from './components/ui/Botanicals'
 import { Card } from './components/ui/Card'
 import { CheckIcon, CrescentIcon, InfoIcon, PlusIcon } from './components/ui/Icons'
 import { NAV_ITEMS } from './data/mockData'
@@ -706,7 +707,7 @@ function App() {
                 <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">
                   {todayLabel}
                 </p>
-                <h1 className="font-serif text-[28px] leading-tight font-medium tracking-tight text-ink sm:text-[32px]">
+                <h1 className="font-serif text-[28px] leading-tight font-medium tracking-tight text-burgundy-700 sm:text-[32px]">
                   {activeNavLabel}
                 </h1>
               </div>
@@ -715,7 +716,7 @@ function App() {
                 <button
                   type="button"
                   onClick={() => handleOpenNewPeriodModal()}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700 active:scale-[0.99] sm:w-auto sm:shrink-0"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-burgundy-700 px-6 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99] sm:w-auto sm:shrink-0"
                 >
                   <PlusIcon className="h-4 w-4" />
                   <span>Log Period</span>
@@ -728,16 +729,16 @@ function App() {
           {storageWarning && (
             <div
               role="alert"
-              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 px-4 py-3.5 text-sm text-plum-700"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-butter-300 bg-butter-50 px-4 py-3.5 text-sm text-butter-800"
             >
               <div className="flex items-start gap-2.5">
-                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
+                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-butter-800" />
                 <span>{storageWarning.message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setStorageWarning(null)}
-                className="text-xs font-semibold text-plum-700 underline-offset-4 hover:underline"
+                className="text-xs font-semibold text-butter-800 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
@@ -791,11 +792,11 @@ function App() {
           {activeNav === 'dashboard' ? (
             <div className="space-y-6">
               {shouldShowProfileInvite && (
-                <div className="flex flex-col gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                  <div className="flex items-start gap-3">
-                    <CrescentIcon className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" />
+                <div className="flex flex-col gap-3 rounded-[24px] border border-butter-200 bg-gradient-to-r from-butter-50 via-surface to-sage-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                  <div className="flex items-center gap-3">
+                    <ButterBlossom className="h-8 w-8 shrink-0" />
                     <div>
-                      <p className="text-sm font-semibold text-ink">
+                      <p className="text-sm font-semibold text-burgundy-700">
                         Pehla period logged ♡ Want to complete your profile?
                       </p>
                       <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
@@ -808,14 +809,14 @@ function App() {
                     <button
                       type="button"
                       onClick={handleSkipCycleSetup}
-                      className="min-h-[40px] rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                      className="min-h-[40px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
                     >
                       Abhi skip karo
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsCycleSetupOpen(true)}
-                      className="min-h-[40px] rounded-xl bg-plum-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-plum-700"
+                      className="min-h-[40px] rounded-full bg-sage-700 px-4 py-2 text-xs font-semibold text-surface transition hover:bg-sage-800"
                     >
                       Set up My Profile
                     </button>
@@ -951,7 +952,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => setActiveNav('dashboard')}
-                className="mt-6 min-h-[44px] rounded-2xl bg-blush-600 px-6 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+                className="mt-6 min-h-[44px] rounded-full bg-burgundy-700 px-6 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
               >
                 Back to Dashboard
               </button>

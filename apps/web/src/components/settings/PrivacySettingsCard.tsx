@@ -46,7 +46,7 @@ export function PrivacySettingsCard({
       <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
+            <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
               Privacy &amp; Local Storage
             </h2>
             <p className="mt-1 text-sm text-ink-secondary">
@@ -114,8 +114,8 @@ export function PrivacySettingsCard({
         </div>
       </Card>
 
-      <Card className="border-blush-200 p-5 sm:p-7">
-        <h2 className="font-serif text-xl font-medium text-ink">
+      <Card className="border-dusty-200 p-5 sm:p-7">
+        <h2 className="font-serif text-xl font-medium text-burgundy-700">
           Clear Local Data
         </h2>
         <p className="mt-1 text-sm text-ink-secondary">
@@ -171,14 +171,14 @@ export function PrivacySettingsCard({
               <button
                 type="button"
                 onClick={() => setIsConfirmingClear(false)}
-                className="min-h-[42px] rounded-2xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                className="min-h-[42px] rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmClear}
-                className="min-h-[42px] rounded-2xl bg-blush-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blush-700"
+                className="min-h-[42px] rounded-full bg-burgundy-700 px-5 py-2 text-sm font-semibold text-surface transition hover:bg-burgundy-800"
               >
                 Erase All Data
               </button>
@@ -192,7 +192,7 @@ export function PrivacySettingsCard({
                 setStatusMessage(null)
                 setIsConfirmingClear(true)
               }}
-              className="min-h-[44px] rounded-2xl border border-blush-300 bg-blush-50 px-5 py-2.5 text-sm font-semibold text-blush-700 transition hover:bg-blush-100"
+              className="min-h-[44px] rounded-full border border-dusty-300 bg-dusty-50 px-5 py-2.5 text-sm font-semibold text-burgundy-700 transition hover:bg-dusty-100"
             >
               {hasStoredData ? 'Clear Local Data' : 'Clear Saved Storage Key'}
             </button>

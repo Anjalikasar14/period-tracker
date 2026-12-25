@@ -8,6 +8,7 @@ import type {
   MoodOption,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
+import { ButterBlossom, WavyRule } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
 
@@ -83,14 +84,17 @@ export function SymptomLogger({
   return (
     <Card className="flex h-full flex-col p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
-            Daily Check-in
-          </h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            How are you feeling? ·{' '}
-            <span className="font-medium text-ink">{displayDate}</span>
-          </p>
+        <div className="flex items-start gap-2.5">
+          <ButterBlossom className="mt-0.5 h-6 w-6 shrink-0" />
+          <div>
+            <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+              Daily Check-in
+            </h2>
+            <p className="mt-0.5 text-sm text-ink-muted">
+              How are you feeling? ·{' '}
+              <span className="font-medium text-ink">{displayDate}</span>
+            </p>
+          </div>
         </div>
         <Badge variant="blush">Local only</Badge>
       </div>
@@ -134,8 +138,10 @@ export function SymptomLogger({
         </div>
       </div>
 
+      <WavyRule className="my-4 h-2.5 w-full opacity-75" />
+
       {/* Mood section */}
-      <div className="mt-5">
+      <div>
         <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
           Mood
         </p>
@@ -161,8 +167,10 @@ export function SymptomLogger({
         </div>
       </div>
 
+      <WavyRule className="my-4 h-2.5 w-full opacity-75" />
+
       {/* Symptoms section */}
-      <div className="mt-5">
+      <div>
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
             Symptoms

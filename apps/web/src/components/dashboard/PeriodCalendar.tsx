@@ -15,6 +15,7 @@ import type {
   PeriodDayRole,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
+import { DaisySprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 
 type PeriodCalendarProps = {
@@ -170,16 +171,19 @@ export function PeriodCalendar({
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
-            Period Calendar
-          </h2>
-          <p
-            aria-live="polite"
-            className="mt-1 text-sm text-ink-muted"
-          >
-            {label} · Koi bhi date tap karke check-in karo
-          </p>
+        <div className="flex items-center gap-2.5">
+          <DaisySprig className="hidden h-10 w-10 shrink-0 sm:block" />
+          <div>
+            <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+              Period Calendar
+            </h2>
+            <p
+              aria-live="polite"
+              className="mt-0.5 text-sm text-ink-muted"
+            >
+              {label} · Koi bhi date tap karke check-in karo
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -308,9 +312,9 @@ export function PeriodCalendar({
 
           if (isSelected) {
             cellClasses +=
-              ' ring-2 ring-blush-600 ring-offset-2 ring-offset-surface'
+              ' ring-2 ring-burgundy-700 ring-offset-2 ring-offset-surface'
           } else if (isToday) {
-            cellClasses += ' ring-2 ring-lavender-400'
+            cellClasses += ' ring-2 ring-butter-500 bg-butter-50/70'
           }
 
           const ariaParts: string[] = [
@@ -380,8 +384,8 @@ export function PeriodCalendar({
                   aria-hidden="true"
                   className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
                     isEstimatedOvulation
-                      ? 'bg-plum-700 ring-2 ring-lavender-200'
-                      : 'bg-lavender-400'
+                      ? 'bg-butter-500 ring-2 ring-butter-200'
+                      : 'bg-sage-400'
                   }`}
                 />
               )}
@@ -398,7 +402,7 @@ export function PeriodCalendar({
               {isToday && dailyFlow === null && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 h-1 w-1 rounded-full bg-plum-600"
+                  className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-butter-500"
                 />
               )}
             </button>
@@ -427,7 +431,7 @@ export function PeriodCalendar({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full border-2 border-lavender-400 bg-surface" />
+          <span className="h-3 w-3 rounded-full border-2 border-butter-500 bg-butter-50" />
           <span>Today ({todayShortLabel})</span>
         </div>
         <div className="flex items-center gap-2">
@@ -450,9 +454,9 @@ export function PeriodCalendar({
         </div>
         {estimatedFertileWindow && (
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-lavender-400" />
+            <span className="h-2 w-2 rounded-full bg-sage-400" />
             <span>Est. fertile window</span>
-            <span className="h-2 w-2 rounded-full bg-plum-700 ring-2 ring-lavender-200" />
+            <span className="h-2 w-2 rounded-full bg-butter-500 ring-2 ring-butter-200" />
             <span>Est. ovulation (not confirmed)</span>
           </div>
         )}

@@ -9,6 +9,7 @@ import type {
   WeightPreference,
   WeightUnit,
 } from '../../types/tracker'
+import { LeafSprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
 
@@ -208,13 +209,16 @@ export function MyProfileCard({
 
   return (
     <Card className="p-5 sm:p-7">
-      <div>
-        <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
-          My Profile
-        </h2>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Sab fields optional hain — jab chahe update ya blank kar sakti ho.
-        </p>
+      <div className="flex items-start gap-2.5">
+        <LeafSprig className="mt-0.5 h-8 w-8 shrink-0" />
+        <div>
+          <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+            My Profile
+          </h2>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Sab fields optional hain — jab chahe update ya blank kar sakti ho.
+          </p>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
@@ -268,7 +272,7 @@ export function MyProfileCard({
                     aria-pressed={heightUnit === unit}
                     className={`rounded-full px-2.5 py-1 font-medium transition ${
                       heightUnit === unit
-                        ? 'bg-surface text-ink shadow-xs'
+                        ? 'bg-sage-700 text-surface shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -356,7 +360,7 @@ export function MyProfileCard({
                     aria-pressed={weightUnit === unit}
                     className={`rounded-full px-2.5 py-1 font-medium transition ${
                       weightUnit === unit
-                        ? 'bg-surface text-ink shadow-xs'
+                        ? 'bg-sage-700 text-surface shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -528,7 +532,7 @@ export function MyProfileCard({
         <div className="flex justify-end">
           <button
             type="submit"
-            className="min-h-[46px] w-full rounded-2xl bg-blush-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700 sm:w-auto"
+            className="min-h-[46px] w-full rounded-full bg-burgundy-700 px-6 py-3 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 sm:w-auto"
           >
             Save Profile
           </button>

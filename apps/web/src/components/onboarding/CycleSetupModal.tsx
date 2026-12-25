@@ -15,7 +15,8 @@ import type {
   WeightPreference,
   WeightUnit,
 } from '../../types/tracker'
-import { CloseIcon, CrescentIcon } from '../ui/Icons'
+import { DaisySprig } from '../ui/Botanicals'
+import { CloseIcon } from '../ui/Icons'
 
 type CycleSetupModalProps = {
   todayDate: DateString
@@ -265,16 +266,16 @@ export function CycleSetupModal({
         className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
       />
 
-      <div className="relative z-10 max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
+      <div className="relative z-10 max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lavender-100 text-plum-700">
-              <CrescentIcon className="h-5 w-5" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-sage-200 bg-sage-50">
+              <DaisySprig className="h-8 w-8" />
             </div>
             <div>
               <h2
                 id="cycle-setup-modal-title"
-                className="font-serif text-xl font-medium text-ink"
+                className="font-serif text-xl font-medium text-burgundy-700"
               >
                 {hasExistingRecords
                   ? 'Complete your profile ♡'
@@ -606,7 +607,7 @@ export function CycleSetupModal({
               <button
                 type="button"
                 onClick={onSkip}
-                className="min-h-[44px] rounded-2xl border border-border-soft bg-surface px-4 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                className="min-h-[44px] rounded-full border border-border-soft bg-surface px-4 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
               >
                 Abhi skip karo
               </button>
@@ -614,13 +615,13 @@ export function CycleSetupModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] rounded-2xl border border-border-soft bg-surface px-4 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+              className="min-h-[44px] rounded-full border border-border-soft bg-surface px-4 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="min-h-[44px] rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+              className="min-h-[44px] rounded-full bg-burgundy-700 px-6 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
             >
               Save Profile
             </button>

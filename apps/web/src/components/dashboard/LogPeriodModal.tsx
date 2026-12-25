@@ -9,7 +9,8 @@ import {
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { DateString, PeriodLogEntry } from '../../types/tracker'
-import { CheckIcon, CloseIcon, DropletIcon, InfoIcon } from '../ui/Icons'
+import { ButterBlossom } from '../ui/Botanicals'
+import { CheckIcon, CloseIcon, InfoIcon } from '../ui/Icons'
 
 type LogPeriodModalProps = {
   defaultDate: DateString
@@ -243,16 +244,16 @@ export function LogPeriodModal({
       />
 
       {/* Modal surface */}
-      <div className="relative z-10 max-h-[90svh] w-full max-w-md overflow-y-auto rounded-3xl border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
+      <div className="relative z-10 max-h-[90svh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blush-100 text-blush-700">
-              <DropletIcon className="h-5 w-5" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-butter-200 bg-butter-50">
+              <ButterBlossom className="h-7 w-7" />
             </div>
             <div>
               <h2
                 id="log-period-modal-title"
-                className="font-serif text-xl font-medium text-ink"
+                className="font-serif text-xl font-medium text-burgundy-700"
               >
                 {isEditing ? 'Update this period' : 'Log your period'}
               </h2>
@@ -306,7 +307,7 @@ export function LogPeriodModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[46px] w-full rounded-2xl bg-blush-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blush-700"
+              className="min-h-[46px] w-full rounded-full bg-burgundy-700 px-4 py-3 text-sm font-semibold text-surface transition hover:bg-burgundy-800"
             >
               Done
             </button>
@@ -339,10 +340,10 @@ export function LogPeriodModal({
           </div>
         ) : closeCandidate ? (
           <div className="mt-6 space-y-4">
-            <div className="flex items-start gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 p-4">
-              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" />
+            <div className="flex items-start gap-3 rounded-2xl border border-butter-200 bg-butter-50/85 p-4">
+              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-butter-800" />
               <div className="space-y-1.5 text-sm leading-relaxed text-ink-secondary">
-                <p className="font-semibold text-ink">
+                <p className="font-semibold text-burgundy-700">
                   Ye dates kaafi close hain
                 </p>
                 <p className="text-xs">
@@ -362,7 +363,7 @@ export function LogPeriodModal({
               <button
                 type="button"
                 onClick={handleExtendExisting}
-                className="min-h-[46px] w-full rounded-2xl bg-blush-600 px-4 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+                className="min-h-[46px] w-full rounded-full bg-burgundy-700 px-4 py-3 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
               >
                 Extend {closeCandidate.target.startDate} to{' '}
                 {closeCandidate.newEndDate}
@@ -370,7 +371,7 @@ export function LogPeriodModal({
               <button
                 type="button"
                 onClick={handleSaveSeparate}
-                className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:bg-surface-muted"
+                className="min-h-[44px] w-full rounded-full border border-border-strong bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:bg-surface-muted"
               >
                 Save as separate period
               </button>
@@ -493,13 +494,13 @@ export function LogPeriodModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[46px] flex-1 rounded-2xl border border-border-soft bg-surface px-4 py-3 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                className="min-h-[46px] flex-1 rounded-full border border-border-soft bg-surface px-4 py-3 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-[46px] flex-1 rounded-2xl bg-blush-600 px-4 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+                className="min-h-[46px] flex-1 rounded-full bg-burgundy-700 px-4 py-3 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
               >
                 {isEditing ? 'Save Changes' : 'Save Period'}
               </button>

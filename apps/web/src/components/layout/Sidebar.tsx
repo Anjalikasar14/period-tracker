@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { NAV_ITEMS } from '../../data/mockData'
 import type { NavId } from '../../types/tracker'
+import { LeafSprig } from '../ui/Botanicals'
 import {
   CalendarIcon,
   CloseIcon,
@@ -119,9 +120,12 @@ function SidebarContent({
         </nav>
       </div>
 
-      <div className="rounded-2xl border border-lavender-200 bg-lavender-50/90 p-4">
-        <p className="text-xs font-semibold text-plum-700">Private &amp; Local</p>
-        <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+      <div className="relative overflow-hidden rounded-2xl border border-sage-200 bg-sage-50 p-4">
+        <LeafSprig className="absolute -right-1 -bottom-1 h-12 w-12 opacity-80" />
+        <p className="relative text-xs font-semibold text-sage-800">
+          Private &amp; Local
+        </p>
+        <p className="relative mt-1.5 pr-4 text-xs leading-relaxed text-ink-secondary">
           Ye data sirf tumhare browser mein saved hai (unencrypted). Kahi bahar
           nahi jaata.
         </p>
@@ -131,7 +135,7 @@ function SidebarContent({
             onSelectNav('settings')
             onCloseMobile()
           }}
-          className="mt-3 min-h-[32px] text-xs font-semibold text-plum-700 underline-offset-4 hover:underline"
+          className="relative mt-3 min-h-[32px] text-xs font-semibold text-burgundy-700 underline-offset-4 hover:underline"
         >
           Data manage karo →
         </button>

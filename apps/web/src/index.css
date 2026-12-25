@@ -1,50 +1,74 @@
 @import "tailwindcss";
 
 @theme {
-  /* Warm ivory & soft cream surfaces */
-  --color-canvas: #faf6f2;
-  --color-surface: #fffdfa;
-  --color-surface-muted: #f4ece7;
-  --color-border-soft: #e8dcd6;
-  --color-border-strong: #d8c7c0;
+  /* Vintage Botanical Wellness Journal palette */
+  --color-canvas: #faf2df;
+  --color-surface: #fffbf0;
+  --color-surface-muted: #f1e8d2;
+  --color-border-soft: #e3d7bc;
+  --color-border-strong: #cebfa0;
 
-  /* Deep warm espresso-charcoal ink palette (WCAG AA compliant) */
-  --color-ink: #2e2326;
-  --color-ink-secondary: #5c4d52;
-  --color-ink-muted: #6f6066;
+  /* Warm cocoa-burgundy text palette (WCAG AA compliant) */
+  --color-ink: #3f2327;
+  --color-ink-secondary: #5f4547;
+  --color-ink-muted: #5e5449;
 
-  /* Dusty rose & blush pink (primary accent) */
-  --color-blush-50: #fbf0f3;
-  --color-blush-100: #f5dce2;
-  --color-blush-200: #e9bac6;
-  --color-blush-300: #d68ea1;
-  --color-blush-400: #c16b82;
-  --color-blush-500: #a84a63;
-  --color-blush-600: #a84a63;
-  --color-blush-700: #8f3b52;
+  /* Exact core botanical hues */
+  --color-sage-50: #eef2e8;
+  --color-sage-100: #dce5d2;
+  --color-sage-200: #c5d2b8;
+  --color-sage-300: #a9b99a;
+  --color-sage-400: #829671;
+  --color-sage-700: #4a5d3e;
+  --color-sage-800: #38472e;
 
-  /* Muted lavender & soft plum (secondary accent) */
-  --color-lavender-50: #f5f1fa;
-  --color-lavender-100: #e9e1f4;
-  --color-lavender-200: #d4c5e8;
-  --color-lavender-300: #b59fd3;
-  --color-lavender-400: #9378b9;
-  --color-lavender-500: #634b82;
-  --color-lavender-600: #634b82;
-  --color-lavender-700: #4e3a69;
+  --color-burgundy-600: #71343b;
+  --color-burgundy-700: #71343b;
+  --color-burgundy-800: #5a272d;
 
-  /* Soft plum aliases for semantic clarity */
-  --color-plum-600: #634b82;
-  --color-plum-700: #4e3a69;
+  --color-dusty-50: #fbf0ee;
+  --color-dusty-100: #f5dcda;
+  --color-dusty-200: #e9b5ae;
+  --color-dusty-300: #da9a91;
+  --color-dusty-400: #c27b72;
 
-  /* Editorial serif + modern sans pairing */
+  --color-butter-50: #fdf6df;
+  --color-butter-100: #f9e9bc;
+  --color-butter-200: #f2d68e;
+  --color-butter-300: #dfbb62;
+  --color-butter-500: #b68b2e;
+  --color-butter-800: #5a3a28;
+
+  /* Semantic aliases mapping existing utility classes cleanly to the botanical palette */
+  --color-blush-50: #fbf0ee;
+  --color-blush-100: #f5dcda;
+  --color-blush-200: #e9b5ae;
+  --color-blush-300: #da9a91;
+  --color-blush-400: #c27b72;
+  --color-blush-500: #71343b;
+  --color-blush-600: #71343b;
+  --color-blush-700: #5a272d;
+
+  --color-lavender-50: #eef2e8;
+  --color-lavender-100: #dce5d2;
+  --color-lavender-200: #c5d2b8;
+  --color-lavender-300: #a9b99a;
+  --color-lavender-400: #829671;
+  --color-lavender-500: #4a5d3e;
+  --color-lavender-600: #4a5d3e;
+  --color-lavender-700: #38472e;
+
+  --color-plum-600: #4a5d3e;
+  --color-plum-700: #38472e;
+
+  /* Editorial serif + friendly sans pairing */
   --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Whisper-soft warm elevation */
-  --shadow-soft: 0 2px 6px rgba(46, 35, 38, 0.05), 0 10px 28px -12px rgba(143, 59, 82, 0.16);
-  --shadow-card: 0 1px 2px rgba(46, 35, 38, 0.03), 0 8px 24px -14px rgba(99, 75, 130, 0.12);
-  --shadow-modal: 0 24px 60px -16px rgba(46, 35, 38, 0.28);
+  /* Soft handmade stationery elevation */
+  --shadow-soft: 0 2px 5px rgba(113, 52, 59, 0.08), 0 10px 26px -12px rgba(113, 52, 59, 0.22);
+  --shadow-card: 0 1px 2px rgba(63, 35, 39, 0.04), 0 10px 26px -16px rgba(74, 93, 62, 0.18);
+  --shadow-modal: 0 24px 60px -16px rgba(63, 35, 39, 0.28);
 }
 
 @layer base {
@@ -60,12 +84,17 @@
     margin: 0;
     min-height: 100svh;
     background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(242, 214, 142, 0.18), transparent 36%),
+      radial-gradient(circle at 92% 18%, rgba(233, 181, 174, 0.16), transparent 34%),
+      radial-gradient(circle at 80% 90%, rgba(169, 185, 154, 0.14), transparent 38%);
     color: var(--color-ink);
   }
 
   h1,
   h2 {
     font-family: var(--font-serif);
+    color: var(--color-burgundy-700);
     font-feature-settings: 'liga' 1, 'kern' 1;
   }
 
@@ -74,7 +103,7 @@
   }
 
   :is(button, a, input, select, textarea):focus-visible {
-    outline: 2px solid var(--color-blush-600);
+    outline: 2px solid var(--color-burgundy-700);
     outline-offset: 2px;
   }
 }

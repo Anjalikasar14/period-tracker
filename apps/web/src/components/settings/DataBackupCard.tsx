@@ -180,7 +180,7 @@ export function DataBackupCard({
     <Card className="p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
+          <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
             Export &amp; Restore Backup
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
@@ -207,7 +207,7 @@ export function DataBackupCard({
         <button
           type="button"
           onClick={handleExport}
-          className="min-h-[44px] rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+          className="min-h-[44px] rounded-full bg-burgundy-700 px-5 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
         >
           Export JSON Backup
         </button>
@@ -215,7 +215,7 @@ export function DataBackupCard({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="min-h-[44px] rounded-2xl border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink transition hover:border-lavender-300 hover:bg-lavender-50 hover:text-plum-700"
+          className="min-h-[44px] rounded-full border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
         >
           Import JSON Backup
         </button>
@@ -329,7 +329,7 @@ export function DataBackupCard({
           )}
 
           {preview.warnings.length > 0 && (
-            <div className="rounded-xl border border-blush-300 bg-blush-50 px-3.5 py-2.5 text-xs text-blush-700">
+            <div className="rounded-xl border border-butter-300 bg-butter-50 px-3.5 py-2.5 text-xs text-butter-800">
               <p className="font-semibold">
                 Validation notes (skipped or adjusted during check):
               </p>
@@ -351,14 +351,14 @@ export function DataBackupCard({
             <button
               type="button"
               onClick={handleCancelImport}
-              className="min-h-[42px] rounded-2xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+              className="min-h-[42px] rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleConfirmImport}
-              className="min-h-[42px] rounded-2xl bg-plum-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-plum-700"
+              className="min-h-[42px] rounded-full bg-sage-700 px-5 py-2 text-sm font-semibold text-surface transition hover:bg-sage-800"
             >
               Replace Current Data &amp; Restore
             </button>

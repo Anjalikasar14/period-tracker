@@ -12,8 +12,9 @@ import type {
   PeriodLogEntry,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
+import { FloralCluster, LeafSprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
-import { CrescentIcon, InfoIcon, PlusIcon } from '../ui/Icons'
+import { InfoIcon, PlusIcon } from '../ui/Icons'
 
 type InsightsViewProps = {
   periodRecords: PeriodLogEntry[]
@@ -57,13 +58,13 @@ function formatDateRange(range: DateRange | null): string | null {
 function getFlowBarClass(flow: FlowLevel): string {
   switch (flow) {
     case 'heavy':
-      return 'bg-blush-700'
+      return 'bg-burgundy-700'
     case 'medium':
-      return 'bg-blush-600'
+      return 'bg-dusty-400'
     case 'light':
-      return 'bg-blush-300'
+      return 'bg-dusty-200'
     case 'spotting':
-      return 'bg-lavender-300'
+      return 'bg-butter-300'
     case 'none':
       return 'bg-ink/40'
   }
@@ -88,11 +89,11 @@ export function InsightsView({
 
   if (!hasAnyData) {
     return (
-      <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-lavender-50/45 to-blush-50/45 p-8 text-center sm:p-12">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender-100 text-plum-700">
-          <CrescentIcon className="h-6 w-6" />
+      <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-sage-50/45 to-butter-50/45 p-8 text-center sm:p-12">
+        <div className="mx-auto flex h-24 w-28 items-center justify-center rounded-full border border-dashed border-sage-300 bg-surface/80">
+          <FloralCluster className="h-18 w-22" />
         </div>
-        <h2 className="mt-4 font-serif text-2xl font-medium tracking-tight text-ink">
+        <h2 className="mt-4 font-serif text-2xl font-medium tracking-tight text-burgundy-700">
           Abhi insights ban rahe hain ♡
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-secondary">
@@ -104,7 +105,7 @@ export function InsightsView({
           <button
             type="button"
             onClick={onOpenLogPeriod}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-burgundy-700 px-5 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
           >
             <PlusIcon className="h-4 w-4" />
             <span>Log Period</span>
@@ -112,7 +113,7 @@ export function InsightsView({
           <button
             type="button"
             onClick={onOpenCalendar}
-            className="min-h-[44px] rounded-2xl border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+            className="min-h-[44px] rounded-full border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
           >
             Open Calendar
           </button>
@@ -166,7 +167,7 @@ export function InsightsView({
           <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
             Avg Cycle Length
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {insights.averageCycleLength !== null
               ? `${insights.averageCycleLength}d`
               : '—'}
@@ -184,7 +185,7 @@ export function InsightsView({
           <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
             Avg Period Duration
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {insights.averagePeriodDuration !== null
               ? `${insights.averagePeriodDuration}d`
               : '—'}
@@ -198,11 +199,11 @@ export function InsightsView({
           </p>
         </Card>
 
-        <Card className="p-4 sm:p-5">
-          <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+        <Card className="border-butter-200/80 bg-butter-50/70 p-4 sm:p-5">
+          <p className="text-[11px] font-medium tracking-wider text-butter-800 uppercase">
             Periods Logged
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {insights.totalPeriods}
           </p>
           <p className="mt-1.5 text-[11px] leading-snug text-ink-muted">
@@ -214,11 +215,11 @@ export function InsightsView({
           </p>
         </Card>
 
-        <Card className="p-4 sm:p-5">
-          <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+        <Card className="border-sage-200/80 bg-sage-50/65 p-4 sm:p-5">
+          <p className="text-[11px] font-medium tracking-wider text-sage-800 uppercase">
             Cycle Variation
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {insights.hasEnoughCyclesForConsistency &&
             insights.variabilityDays !== null
               ? `±${insights.variabilityDays}d`
@@ -272,7 +273,7 @@ export function InsightsView({
                         {point.lengthDays}d
                       </span>
                       <div
-                        className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-blush-600 to-blush-300 transition-all"
+                        className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-burgundy-700 to-dusty-200 transition-all"
                         style={{ height: `${heightPercent}%` }}
                         aria-hidden="true"
                       />
@@ -387,7 +388,7 @@ export function InsightsView({
                         {point.durationDays}d
                       </span>
                       <div
-                        className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-plum-600 to-lavender-300 transition-all"
+                        className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-sage-700 to-sage-300 transition-all"
                         style={{ height: `${heightPercent}%` }}
                         aria-hidden="true"
                       />
@@ -627,11 +628,14 @@ export function InsightsView({
 
       {/* Section 5: Estimated Ovulation & Fertile Window (only when enabled in My Profile) */}
       {showOvulationEstimates ? (
-        <Card className="border-lavender-200 bg-lavender-50/60 p-5 sm:p-6">
+        <Card className="border-sage-200 bg-sage-50/70 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
-              Estimated Ovulation &amp; Fertile Window
-            </h2>
+            <div className="flex items-center gap-2">
+              <LeafSprig className="h-7 w-7 shrink-0" />
+              <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+                Estimated Ovulation &amp; Fertile Window
+              </h2>
+            </div>
             <Badge variant="lavender">Estimated · Not confirmed</Badge>
           </div>
 

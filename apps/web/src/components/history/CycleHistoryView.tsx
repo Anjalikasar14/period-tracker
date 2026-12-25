@@ -16,8 +16,9 @@ import type {
   PeriodLogEntry,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
+import { DaisySprig, LeafSprig, WavyRule } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
-import { DropletIcon, InfoIcon, PlusIcon } from '../ui/Icons'
+import { InfoIcon, PlusIcon } from '../ui/Icons'
 
 type CycleHistoryViewProps = {
   records: PeriodLogEntry[]
@@ -163,11 +164,11 @@ export function CycleHistoryView({
 
   if (sortedRecords.length === 0) {
     return (
-      <Card className="p-8 text-center sm:p-12">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blush-100 text-blush-700">
-          <DropletIcon className="h-6 w-6" />
+      <Card className="bg-gradient-to-br from-surface via-butter-50/45 to-dusty-50/45 p-8 text-center sm:p-12">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-sage-300 bg-surface/80">
+          <DaisySprig className="h-14 w-14" />
         </div>
-        <h2 className="mt-4 font-serif text-2xl font-medium tracking-tight text-ink">
+        <h2 className="mt-4 font-serif text-2xl font-medium tracking-tight text-burgundy-700">
           Abhi koi period logged nahi hai
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-secondary">
@@ -177,7 +178,7 @@ export function CycleHistoryView({
         <button
           type="button"
           onClick={onOpenLogPeriod}
-          className="mt-6 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-blush-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+          className="mt-6 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-burgundy-700 px-6 py-3 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
         >
           <PlusIcon className="h-4 w-4" />
           <span>Log Period</span>
@@ -190,20 +191,20 @@ export function CycleHistoryView({
     <div className="space-y-6">
       {/* Compact real-data summary (actual history only, separate from preferences) */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-5">
-          <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+        <Card className="border-butter-200/80 bg-butter-50/75 p-5">
+          <p className="text-[11px] font-medium tracking-wider text-butter-800 uppercase">
             Periods Logged
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {sortedRecords.length}
           </p>
         </Card>
 
-        <Card className="p-5">
-          <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+        <Card className="border-sage-200/80 bg-sage-50/75 p-5">
+          <p className="text-[11px] font-medium tracking-wider text-sage-800 uppercase">
             Completed Cycles
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {cycleSummary.cycles.length}
           </p>
         </Card>
@@ -212,7 +213,7 @@ export function CycleHistoryView({
           <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
             Avg Historical Cycle
           </p>
-          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
+          <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {cycleSummary.averageCycleLength !== null
               ? `${cycleSummary.averageCycleLength}d`
               : '—'}
@@ -241,12 +242,12 @@ export function CycleHistoryView({
         return (
           <div
             key={key}
-            className="rounded-2xl border border-lavender-300 bg-lavender-50 p-4 sm:p-5"
+            className="rounded-[24px] border border-butter-200 bg-butter-50/85 p-4 sm:p-5"
           >
             <div className="flex items-start gap-3">
-              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" />
+              <InfoIcon className="mt-0.5 h-5 w-5 shrink-0 text-butter-800" />
               <div className="flex-1 space-y-2">
-                <p className="text-sm font-semibold text-ink">
+                <p className="text-sm font-semibold text-burgundy-700">
                   Ek baar check kar lo — ye dates kaafi close hain
                 </p>
                 <p className="text-xs leading-relaxed text-ink-secondary">
@@ -290,19 +291,24 @@ export function CycleHistoryView({
       {/* Reverse-chronological logged period list */}
       <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
-              Cycle History
-            </h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Newest first · Cycle length sirf alag-alag period start dates ke
-              beech count hoti hai
-            </p>
+          <div className="flex items-start gap-2.5">
+            <LeafSprig className="mt-0.5 h-8 w-8 shrink-0" />
+            <div>
+              <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+                Cycle History
+              </h2>
+              <p className="mt-1 text-sm text-ink-muted">
+                Newest first · Cycle length sirf alag-alag period start dates ke
+                beech count hoti hai
+              </p>
+            </div>
           </div>
           <Badge variant="neutral">Browser local</Badge>
         </div>
 
-        <ul className="mt-6 space-y-3" aria-label="Logged periods">
+        <WavyRule className="mt-4 h-3 w-full opacity-80" />
+
+        <ul className="mt-4 space-y-3" aria-label="Logged periods">
           {sortedRecords.map((record) => {
             const interval = intervalByStartDate.get(record.startDate)
             const durationDays = calculatePeriodDuration(record)
@@ -322,11 +328,11 @@ export function CycleHistoryView({
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-serif text-base font-medium text-ink">
+                      <p className="font-serif text-base font-medium text-burgundy-700">
                         {formatEpisodeRange(record)}
                       </p>
                       {!record.endDate && (
-                        <Badge variant="neutral">Ongoing</Badge>
+                        <Badge variant="butter">Ongoing</Badge>
                       )}
                       {record.legacyOverallFlow && (
                         <Badge variant="neutral">

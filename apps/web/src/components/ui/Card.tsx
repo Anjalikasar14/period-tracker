@@ -8,7 +8,7 @@ type CardProps = {
 export function Card({ children, className = '' }: CardProps) {
   return (
     <section
-      className={`rounded-3xl border border-border-soft bg-surface shadow-card ${className}`}
+      className={`rounded-[28px] border border-border-soft bg-surface shadow-card ${className}`}
     >
       {children}
     </section>

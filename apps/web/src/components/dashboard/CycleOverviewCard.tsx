@@ -6,8 +6,9 @@ import type {
   FallbackSource,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
+import { BotanicalCorner, FloralCluster } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
-import { CrescentIcon, InfoIcon } from '../ui/Icons'
+import { InfoIcon } from '../ui/Icons'
 
 type CycleOverviewCardProps = {
   summary: CycleSummary
@@ -119,74 +120,86 @@ export function CycleOverviewCard({
       : explanation
 
   return (
-    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-blush-50/55 to-lavender-50/70 p-6 sm:p-8">
-      {/* Subtle decorative crescent line flourish */}
-      <CrescentIcon className="pointer-events-none absolute -top-3 right-6 hidden h-20 w-20 text-lavender-200/60 sm:block" />
+    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-butter-50/60 to-dusty-50/85 p-6 sm:p-8">
+      {/* Hand-drawn curving sage & dusty-pink botanical flourish */}
+      <BotanicalCorner className="pointer-events-none absolute -top-1 right-0 hidden h-28 w-36 opacity-85 sm:block" />
 
       <div className="relative flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
         {/* Left: Calm editorial SVG cycle ring */}
         <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
           <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
-            <svg
-              viewBox="0 0 140 140"
-              className="h-full w-full -rotate-90"
-              role="img"
-              aria-label={
-                hasCycleDay && estimatedCycleLength !== null
-                  ? `Cycle day ${summary.currentCycleDay} of ${usedFallbackDefault ? 'default ' : 'estimated '}${estimatedCycleLength}`
-                  : 'No cycle logged yet'
-              }
-            >
-              <circle
-                cx="70"
-                cy="70"
-                r={radius}
-                fill="none"
-                stroke="var(--color-blush-100)"
-                strokeWidth="10"
-              />
-              {progressRatio > 0 && (
-                <circle
-                  cx="70"
-                  cy="70"
-                  r={radius}
-                  fill="none"
-                  stroke="url(#cycleRingGradient)"
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeDashoffset}
-                />
-              )}
-              <defs>
-                <linearGradient
-                  id="cycleRingGradient"
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="100%"
+            {confidence === 'insufficient' ? (
+              <div className="flex h-full w-full flex-col items-center justify-center rounded-full border-2 border-dashed border-sage-300 bg-butter-50/75">
+                <FloralCluster className="h-20 w-24" />
+                <span className="mt-0.5 text-[10px] font-medium tracking-wider text-ink-muted uppercase">
+                  Ready anytime
+                </span>
+              </div>
+            ) : (
+              <>
+                <svg
+                  viewBox="0 0 140 140"
+                  className="h-full w-full -rotate-90"
+                  role="img"
+                  aria-label={
+                    hasCycleDay && estimatedCycleLength !== null
+                      ? `Cycle day ${summary.currentCycleDay} of ${usedFallbackDefault ? 'default ' : 'estimated '}${estimatedCycleLength}`
+                      : 'No cycle logged yet'
+                  }
                 >
-                  <stop offset="0%" stopColor="var(--color-blush-400)" />
-                  <stop offset="100%" stopColor="var(--color-lavender-400)" />
-                </linearGradient>
-              </defs>
-            </svg>
+                  <circle
+                    cx="70"
+                    cy="70"
+                    r={radius}
+                    fill="none"
+                    stroke="var(--color-dusty-100)"
+                    strokeWidth="10"
+                  />
+                  {progressRatio > 0 && (
+                    <circle
+                      cx="70"
+                      cy="70"
+                      r={radius}
+                      fill="none"
+                      stroke="url(#cycleRingGradient)"
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      strokeDasharray={circumference}
+                      strokeDashoffset={strokeDashoffset}
+                    />
+                  )}
+                  <defs>
+                    <linearGradient
+                      id="cycleRingGradient"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
+                    >
+                      <stop offset="0%" stopColor="var(--color-burgundy-700)" />
+                      <stop offset="55%" stopColor="var(--color-dusty-300)" />
+                      <stop offset="100%" stopColor="var(--color-sage-300)" />
+                    </linearGradient>
+                  </defs>
+                </svg>
 
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-                {hasCycleDay ? 'Cycle Day' : 'Day'}
-              </span>
-              <span className="font-serif text-4xl leading-none font-medium tracking-tight text-ink">
-                {hasCycleDay ? summary.currentCycleDay : '—'}
-              </span>
-              <span className="mt-1 text-[11px] text-ink-muted">
-                {hasCycleDay && estimatedCycleLength !== null
-                  ? usedFallbackDefault
-                    ? `default ${estimatedCycleLength}d`
-                    : `of ~${estimatedCycleLength}`
-                  : 'log anytime'}
-              </span>
-            </div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
+                    {hasCycleDay ? 'Cycle Day' : 'Day'}
+                  </span>
+                  <span className="font-serif text-4xl leading-none font-medium tracking-tight text-burgundy-700">
+                    {hasCycleDay ? summary.currentCycleDay : '—'}
+                  </span>
+                  <span className="mt-1 text-[11px] text-ink-muted">
+                    {hasCycleDay && estimatedCycleLength !== null
+                      ? usedFallbackDefault
+                        ? `default ${estimatedCycleLength}d`
+                        : `of ~${estimatedCycleLength}`
+                      : 'log anytime'}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="space-y-2.5">
@@ -195,10 +208,10 @@ export function CycleOverviewCard({
                 {confidenceBadge.label}
               </Badge>
               {usedFallbackDefault && (
-                <Badge variant="neutral">Rough idea only</Badge>
+                <Badge variant="butter">Rough idea only</Badge>
               )}
             </div>
-            <h2 className="font-serif text-2xl leading-snug font-medium tracking-tight text-ink">
+            <h2 className="font-serif text-2xl leading-snug font-medium tracking-tight text-burgundy-700">
               {heroTitle}
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-ink-secondary">
@@ -209,26 +222,26 @@ export function CycleOverviewCard({
 
         {/* Right: Calm summary tiles */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:w-[390px] md:grid-cols-1 lg:w-[420px] lg:grid-cols-3">
-          <div className="rounded-2xl border border-border-soft bg-surface/90 p-4">
+          <div className="rounded-2xl border border-border-soft bg-surface/95 p-4">
             <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
               {cycleLengthTileTitle}
             </p>
-            <p className="mt-1.5 text-lg font-semibold tabular-nums text-ink">
+            <p className="mt-1.5 text-lg font-semibold tabular-nums text-burgundy-700">
               {cycleLengthLabel}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border-soft bg-surface/90 p-4">
-            <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
+          <div className="rounded-2xl border border-butter-200 bg-butter-50/90 p-4">
+            <p className="text-[11px] font-medium tracking-wide text-butter-800 uppercase">
               Periods Logged
             </p>
-            <p className="mt-1.5 text-lg font-semibold tabular-nums text-ink">
+            <p className="mt-1.5 text-lg font-semibold tabular-nums text-burgundy-700">
               {summary.validPeriods.length}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-lavender-200 bg-lavender-50/80 p-4">
-            <p className="text-[11px] font-medium tracking-wide text-plum-700 uppercase">
+          <div className="rounded-2xl border border-sage-200 bg-sage-50/90 p-4">
+            <p className="text-[11px] font-medium tracking-wide text-sage-800 uppercase">
               {windowTileTitle}
             </p>
             <p className="mt-1.5 text-sm leading-snug font-semibold tabular-nums text-ink">
