@@ -17,6 +17,7 @@ import {
   MAX_COMPANION_MESSAGES,
 } from '../../types/companion.ts'
 import { createDefaultCyclePreferences } from '../storage.ts'
+import { NAV_ITEMS } from '../../data/mockData.ts'
 
 function createMockLocalStorage() {
   const store = new Map<string, string>()
@@ -206,6 +207,55 @@ describe('AI Period Companion frontend modules', () => {
       })
       assert.equal(res.ok, false)
       if (!res.ok) assert.equal(res.error.kind, 'quota-exceeded')
+    })
+  })
+
+  describe('navigation and floating companion layout', () => {
+    it('removes companion from sidebar NAV_ITEMS while keeping existing destinations', () => {
+      const ids = NAV_ITEMS.map((item) => item.id)
+      assert.equal(ids.includes('companion' as never), false)
+      assert.deepEqual(ids, [
+        'dashboard',
+        'history',
+        'insights',
+        'profile',
+        'settings',
+      ])
+    })
+
+    it('preserves messages and permissions across simulated panel close and reopen', () => {
+      const initialPermissions = {
+        allowPeriodHistory: true,
+        allowDailyLogs: false,
+        allowProfile: true,
+      }
+      const initialMessages = [
+        {
+          id: 'drawer-m-1',
+          role: 'user' as const,
+          content: 'What causes cramps?',
+          createdAt: '2026-12-25T12:00:00.000Z',
+        },
+        {
+          id: 'drawer-m-2',
+          role: 'assistant' as const,
+          content: 'Prostaglandins trigger gentle uterine contractions.',
+          createdAt: '2026-12-25T12:00:03.000Z',
+        },
+      ]
+
+      const saved = saveCompanionData({
+        schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
+        permissions: initialPermissions,
+        messages: initialMessages,
+      })
+      assert.equal(saved.ok, true)
+
+      // Simulate closing the drawer & navigating to another view, then reopening.
+      const reopened = loadCompanionData()
+      assert.equal(reopened.warning, null)
+      assert.deepEqual(reopened.data.permissions, initialPermissions)
+      assert.deepEqual(reopened.data.messages, initialMessages)
     })
   })
 })

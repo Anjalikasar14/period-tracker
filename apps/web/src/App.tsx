@@ -8,7 +8,7 @@ import {
 } from '@period-tracker/shared'
 import { useMemo, useState } from 'react'
 import { CalendarView } from './components/calendar/CalendarView'
-import { AICompanionView } from './components/companion/AICompanionView'
+import { FloatingAICompanion } from './components/companion/FloatingAICompanion'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { InsightsView } from './components/insights/InsightsView'
@@ -185,6 +185,8 @@ function App() {
 
   const [activeNav, setActiveNav] = useState<NavId>('dashboard')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isCompanionOpen, setIsCompanionOpen] = useState(false)
   const [visibleMonth, setVisibleMonth] = useState<CalendarMonth>(() =>
     getCalendarMonthFromDate(todayDate),
   )
@@ -661,7 +663,7 @@ function App() {
     }
   }
 
-  const isAnyOverlayOpen = isMobileMenuOpen || isCycleSetupOpen
+  const isAnyOverlayOpen = isMobileMenuOpen || isCycleSetupOpen || isCompanionOpen
 
   return (
     <div className="min-h-svh bg-canvas text-ink">
@@ -678,16 +680,20 @@ function App() {
         isMobileOpen={isMobileMenuOpen}
         onToggleMobile={() => setIsMobileMenuOpen((open) => !open)}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
-        inertWhenModalOpen={isCycleSetupOpen}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+        inertWhenModalOpen={isCycleSetupOpen || isCompanionOpen}
       />
 
       <main
         id="main-content"
         tabIndex={-1}
         inert={isAnyOverlayOpen}
-        className="lg:pl-64"
+        className={`transition-[padding] duration-200 ${
+          isSidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[220px]'
+        }`}
       >
-        <div className="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-6xl space-y-6 px-3 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 lg:px-8 lg:pt-8 lg:pb-24">
           {activeNav === 'dashboard' ? (
             <DashboardHeader
               displayName={cyclePreferences.displayName}
@@ -910,13 +916,6 @@ function App() {
               onOpenCalendar={() => handleSelectNav('dashboard')}
               onOpenProfile={() => handleSelectNav('profile')}
             />
-          ) : activeNav === 'companion' ? (
-            <AICompanionView
-              periodRecords={periodRecords}
-              cycleSummary={cycleSummary}
-              logsByDate={logsByDate}
-              cyclePreferences={cyclePreferences}
-            />
           ) : activeNav === 'profile' ? (
             <MyProfileCard
               key={profileResetKey}
@@ -978,6 +977,19 @@ function App() {
           onSkip={handleSkipCycleSetup}
           onClose={() => setIsCycleSetupOpen(false)}
           onSave={handleSaveCycleSetup}
+        />
+      )}
+
+      {/* Persistent floating AI Companion button & right-side chat panel */}
+      {!isCycleSetupOpen && (
+        <FloatingAICompanion
+          isOpen={isCompanionOpen}
+          onOpen={() => setIsCompanionOpen(true)}
+          onClose={() => setIsCompanionOpen(false)}
+          periodRecords={periodRecords}
+          cycleSummary={cycleSummary}
+          logsByDate={logsByDate}
+          cyclePreferences={cyclePreferences}
         />
       )}
     </div>
