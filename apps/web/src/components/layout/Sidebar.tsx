@@ -50,7 +50,15 @@ function SidebarContent({
     <div className="flex h-full flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between px-2 pb-8">
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectNav('dashboard')
+              onCloseMobile()
+            }}
+            aria-label="Go to Period Tracker Dashboard"
+            className="flex items-center gap-3 rounded-2xl text-left transition hover:opacity-85"
+          >
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blush-100 text-blush-700 ring-1 ring-blush-200/70">
               <DropletIcon className="h-5 w-5" />
             </div>
@@ -62,7 +70,7 @@ function SidebarContent({
                 Your gentle cycle space
               </p>
             </div>
-          </div>
+          </button>
 
           {showCloseButton && (
             <button
@@ -153,14 +161,22 @@ export function Sidebar({
     <>
       {/* Mobile sticky top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            onSelectNav('dashboard')
+            onCloseMobile()
+          }}
+          aria-label="Go to Period Tracker Dashboard"
+          className="flex items-center gap-2.5 rounded-xl text-left transition hover:opacity-85"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush-100 text-blush-700">
             <DropletIcon className="h-4 w-4" />
           </div>
           <span className="font-serif text-base font-medium text-ink">
             Period Tracker
           </span>
-        </div>
+        </button>
 
         <button
           type="button"
