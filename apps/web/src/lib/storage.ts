@@ -34,6 +34,28 @@ export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024 // 5 MB safety cap
 export const EXPORT_APP_IDENTIFIER = 'period-tracker' as const
 export const EXPORT_FORMAT_VERSION = 1 as const
 
+type UnreadableStorageReason = 'corrupted' | 'unsupported-version'
+
+// Prevents silently overwriting corrupted or future-version localStorage data
+// until the user explicitly resolves it via Clear Local Data.
+let unreadableStorageGuard: UnreadableStorageReason | null = null
+
+export function getStorageWriteGuard(): UnreadableStorageReason | null {
+  return unreadableStorageGuard
+}
+
+/**
+ * Returns the exact raw JSON string stored under TRACKER_STORAGE_KEY without
+ * parsing or mutating it, so users can download a recovery copy before clearing.
+ */
+export function readRawStoredTrackerData(): string | null {
+  try {
+    return window.localStorage.getItem(TRACKER_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
 const VALID_FLOW_LEVELS = new Set<string>(FLOW_OPTIONS.map((o) => o.value))
 const VALID_PERIOD_FLOW_LEVELS = new Set<string>(
   PERIOD_FLOW_OPTIONS.map((o) => o.value),
@@ -167,6 +189,7 @@ function sanitizePeriodRecords(
   periodRecords: PeriodLogEntry[]
   skippedCount: number
   adjustedEndDateCount: number
+  droppedLegacyFlowNoteCount: number
   migratedLegacyFlowCount: number
   legacyFlowNoteCount: number
 } {
@@ -175,6 +198,7 @@ function sanitizePeriodRecords(
       periodRecords: [],
       skippedCount: raw === undefined ? 0 : 1,
       adjustedEndDateCount: 0,
+      droppedLegacyFlowNoteCount: 0,
       migratedLegacyFlowCount: 0,
       legacyFlowNoteCount: 0,
     }
@@ -183,6 +207,7 @@ function sanitizePeriodRecords(
   const byStartDate = new Map<DateString, PeriodLogEntry>()
   let skippedCount = 0
   let adjustedEndDateCount = 0
+  let droppedLegacyFlowNoteCount = 0
   let migratedLegacyFlowCount = 0
   let legacyFlowNoteCount = 0
 
@@ -232,7 +257,8 @@ function sanitizePeriodRecords(
       migratedLegacyFlowCount += 1
       legacyFlowNoteCount += 1
     } else if (item.legacyOverallFlow !== undefined) {
-      skippedCount += 1
+      // Keep the valid period record; only drop the invalid read-only legacy note.
+      droppedLegacyFlowNoteCount += 1
     }
 
     if (byStartDate.has(startDate)) {
@@ -254,6 +280,7 @@ function sanitizePeriodRecords(
     periodRecords,
     skippedCount,
     adjustedEndDateCount,
+    droppedLegacyFlowNoteCount,
     migratedLegacyFlowCount,
     legacyFlowNoteCount,
   }
@@ -262,16 +289,19 @@ function sanitizePeriodRecords(
 function sanitizeLogsByDate(raw: unknown): {
   logsByDate: Record<DateString, DailyLogEntry>
   skippedCount: number
+  prunedEmptyCount: number
 } {
   if (!isPlainObject(raw)) {
     return {
       logsByDate: {},
       skippedCount: raw === undefined ? 0 : 1,
+      prunedEmptyCount: 0,
     }
   }
 
   const logsByDate: Record<DateString, DailyLogEntry> = {}
   let skippedCount = 0
+  let prunedEmptyCount = 0
 
   for (const [dateKey, entry] of Object.entries(raw)) {
     if (!isValidDateString(dateKey) || !isPlainObject(entry)) {
@@ -283,7 +313,10 @@ function sanitizeLogsByDate(raw: unknown): {
       entry.flow === null ||
       entry.flow === undefined ||
       isValidFlowLevel(entry.flow)
-    const moodValid = entry.mood === null || isValidMoodOption(entry.mood)
+    const moodValid =
+      entry.mood === null ||
+      entry.mood === undefined ||
+      isValidMoodOption(entry.mood)
     const rawSymptoms = entry.symptoms
 
     if (!flowValid || !moodValid || !Array.isArray(rawSymptoms)) {
@@ -295,6 +328,10 @@ function sanitizeLogsByDate(raw: unknown): {
       entry.flow === null || entry.flow === undefined
         ? null
         : (entry.flow as FlowLevel)
+    const normalizedMood: MoodOption | null =
+      entry.mood === null || entry.mood === undefined
+        ? null
+        : (entry.mood as MoodOption)
 
     const uniqueSymptoms: string[] = []
     let hadInvalidSymptom = false
@@ -315,14 +352,24 @@ function sanitizeLogsByDate(raw: unknown): {
       skippedCount += 1
     }
 
+    // Do not persist empty check-in shells after sanitization.
+    if (
+      normalizedFlow === null &&
+      normalizedMood === null &&
+      uniqueSymptoms.length === 0
+    ) {
+      prunedEmptyCount += 1
+      continue
+    }
+
     logsByDate[dateKey] = {
       flow: normalizedFlow,
-      mood: entry.mood === null ? null : (entry.mood as MoodOption),
+      mood: normalizedMood,
       symptoms: uniqueSymptoms,
     }
   }
 
-  return { logsByDate, skippedCount }
+  return { logsByDate, skippedCount, prunedEmptyCount }
 }
 
 function sanitizeCyclePreferences(
@@ -430,9 +477,11 @@ type ParsedPayloadResult =
       data: StoredTrackerData
       skippedPeriodCount: number
       adjustedEndDateCount: number
+      droppedLegacyFlowNoteCount: number
       migratedLegacyFlowCount: number
       legacyFlowNoteCount: number
       skippedLogCount: number
+      prunedEmptyLogCount: number
       invalidPreferenceCount: number
       warningParts: string[]
       warning: StorageWarning | null
@@ -514,9 +563,24 @@ function parseAndValidateTrackerPayload(
     )
   }
 
+  if (periodResult.droppedLegacyFlowNoteCount > 0) {
+    const noun =
+      periodResult.droppedLegacyFlowNoteCount === 1 ? 'note' : 'notes'
+    warningParts.push(
+      `${periodResult.droppedLegacyFlowNoteCount} invalid legacy overall flow ${noun} ignored (kept period entry)`,
+    )
+  }
+
   if (logResult.skippedCount > 0) {
     const noun = logResult.skippedCount === 1 ? 'entry' : 'entries'
     warningParts.push(`${logResult.skippedCount} invalid symptom log ${noun}`)
+  }
+
+  if (logResult.prunedEmptyCount > 0) {
+    const noun = logResult.prunedEmptyCount === 1 ? 'shell' : 'shells'
+    warningParts.push(
+      `${logResult.prunedEmptyCount} empty daily check-in ${noun} removed`,
+    )
   }
 
   if (preferencesResult.invalidFieldCount > 0) {
@@ -558,9 +622,11 @@ function parseAndValidateTrackerPayload(
     },
     skippedPeriodCount: periodResult.skippedCount,
     adjustedEndDateCount: periodResult.adjustedEndDateCount,
+    droppedLegacyFlowNoteCount: periodResult.droppedLegacyFlowNoteCount,
     migratedLegacyFlowCount: periodResult.migratedLegacyFlowCount,
     legacyFlowNoteCount: periodResult.legacyFlowNoteCount,
     skippedLogCount: logResult.skippedCount,
+    prunedEmptyLogCount: logResult.prunedEmptyCount,
     invalidPreferenceCount: preferencesResult.invalidFieldCount,
     warningParts,
     warning,
@@ -686,14 +752,11 @@ export function parseImportedTrackerFile(
       }
     }
 
-    if (
-      parsed.formatVersion !== undefined &&
-      parsed.formatVersion !== EXPORT_FORMAT_VERSION
-    ) {
+    if (parsed.formatVersion !== EXPORT_FORMAT_VERSION) {
       return {
         ok: false,
         message:
-          'This backup uses an unsupported export format version and cannot be restored safely.',
+          'This backup is missing or uses an unsupported export format version and cannot be restored safely.',
       }
     }
 
@@ -702,6 +765,17 @@ export function parseImportedTrackerFile(
         ok: false,
         message:
           'This backup file is missing its data payload and cannot be restored.',
+      }
+    }
+
+    if (
+      parsed.schemaVersion !== undefined &&
+      parsed.schemaVersion !== parsed.data.schemaVersion
+    ) {
+      return {
+        ok: false,
+        message:
+          'This backup has mismatched schema versions between its header and data payload and cannot be restored safely.',
       }
     }
 
@@ -754,9 +828,11 @@ export function parseImportedTrackerFile(
       warnings,
       skippedPeriodCount: result.skippedPeriodCount,
       adjustedEndDateCount: result.adjustedEndDateCount,
+      droppedLegacyFlowNoteCount: result.droppedLegacyFlowNoteCount,
       migratedLegacyFlowCount: result.migratedLegacyFlowCount,
       legacyFlowNoteCount: result.legacyFlowNoteCount,
       skippedLogCount: result.skippedLogCount,
+      prunedEmptyLogCount: result.prunedEmptyLogCount,
       invalidPreferenceCount: result.invalidPreferenceCount,
       overlappingPairCount,
     },
@@ -771,12 +847,14 @@ export function parseImportedTrackerFile(
 export function loadTrackerData(todayDate: DateString): {
   data: StoredTrackerData
   warning: StorageWarning | null
+  storageBlockedReason: UnreadableStorageReason | null
 } {
   let rawJson: string | null
 
   try {
     rawJson = window.localStorage.getItem(TRACKER_STORAGE_KEY)
   } catch {
+    unreadableStorageGuard = null
     return {
       data: createEmptyTrackerData(),
       warning: {
@@ -784,51 +862,74 @@ export function loadTrackerData(todayDate: DateString): {
         message:
           'Browser storage is unavailable or blocked. Any entries you make will remain in memory only until you refresh.',
       },
+      storageBlockedReason: null,
     }
   }
 
   if (rawJson === null) {
-    return { data: createEmptyTrackerData(), warning: null }
+    unreadableStorageGuard = null
+    return { data: createEmptyTrackerData(), warning: null, storageBlockedReason: null }
   }
 
   let parsed: unknown
   try {
     parsed = JSON.parse(rawJson)
   } catch {
+    unreadableStorageGuard = 'corrupted'
     return {
       data: createEmptyTrackerData(),
       warning: {
         kind: 'corrupted',
         message:
-          'Saved browser data could not be read and was ignored so the app can start safely. Saving a new entry will overwrite it.',
+          'Saved browser data could not be read. Automatic saving is paused to protect your existing data — download a raw recovery copy or clear local data in Settings.',
       },
+      storageBlockedReason: 'corrupted',
     }
   }
 
   const result = parseAndValidateTrackerPayload(parsed, todayDate)
   if (!result.ok) {
+    unreadableStorageGuard = result.kind
     return {
       data: createEmptyTrackerData(),
       warning: {
         kind: result.kind,
-        message: result.message,
+        message:
+          result.kind === 'unsupported-version'
+            ? 'Saved browser data uses an unsupported storage version. Automatic saving is paused so nothing is overwritten — download a raw recovery copy or clear local data in Settings.'
+            : 'Saved browser data had an unexpected format. Automatic saving is paused so nothing is overwritten — download a raw recovery copy or clear local data in Settings.',
       },
+      storageBlockedReason: result.kind,
     }
   }
 
+  unreadableStorageGuard = null
   return {
     data: result.data,
     warning: result.warning,
+    storageBlockedReason: null,
   }
 }
 
 /**
  * Persists tracker data (schema v4) to browser localStorage.
+ * Refuses to overwrite unreadable or unsupported-version existing data.
  * Never logs personal tracking records to the console.
  */
 export function saveTrackerData(
   data: StoredTrackerData,
 ): { ok: true } | { ok: false; error: StorageError } {
+  if (unreadableStorageGuard !== null) {
+    return {
+      ok: false,
+      error: {
+        kind: 'protected',
+        message:
+          'Saving is paused to protect unreadable or newer-version data already in this browser. Download a raw recovery copy or clear local data in Settings before saving.',
+      },
+    }
+  }
+
   try {
     window.localStorage.setItem(TRACKER_STORAGE_KEY, JSON.stringify(data))
     return { ok: true }
@@ -839,13 +940,14 @@ export function saveTrackerData(
 
 /**
  * Removes all locally stored tracker data (records, symptom logs, and preferences)
- * from this browser.
+ * from this browser and releases any unreadable-data write guard.
  */
 export function clearTrackerData():
   | { ok: true }
   | { ok: false; error: StorageError } {
   try {
     window.localStorage.removeItem(TRACKER_STORAGE_KEY)
+    unreadableStorageGuard = null
     return { ok: true }
   } catch (error) {
     return { ok: false, error: classifyStorageError(error) }

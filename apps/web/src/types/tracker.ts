@@ -156,7 +156,7 @@ export type StorageWarning = {
 }
 
 export type StorageError = {
-  kind: 'quota-exceeded' | 'unavailable' | 'unknown'
+  kind: 'quota-exceeded' | 'unavailable' | 'protected' | 'unknown'
   message: string
 }
 
@@ -175,9 +175,11 @@ export type ImportPreviewDetails = {
   warnings: string[]
   skippedPeriodCount: number
   adjustedEndDateCount: number
+  droppedLegacyFlowNoteCount: number
   migratedLegacyFlowCount: number
   legacyFlowNoteCount: number
   skippedLogCount: number
+  prunedEmptyLogCount: number
   invalidPreferenceCount: number
   overlappingPairCount: number
 }

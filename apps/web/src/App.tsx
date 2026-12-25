@@ -32,6 +32,7 @@ import {
   clearTrackerData,
   createDefaultCyclePreferences,
   loadTrackerData,
+  readRawStoredTrackerData,
   saveTrackerData,
 } from './lib/storage'
 import {
@@ -208,6 +209,9 @@ function App() {
   const [storageWarning, setStorageWarning] = useState<StorageWarning | null>(
     initialLoad.warning,
   )
+  const [storageBlockedReason, setStorageBlockedReason] = useState<
+    'corrupted' | 'unsupported-version' | null
+  >(initialLoad.storageBlockedReason)
   const [storageError, setStorageError] = useState<StorageError | null>(null)
   const [savedNotice, setSavedNotice] = useState<SavedPeriodNotice | null>(null)
 
@@ -578,7 +582,9 @@ function App() {
       return {
         ok: false,
         message:
-          'Could not save imported backup to browser storage (storage may be blocked or full). Your existing data was left untouched.',
+          result.error.kind === 'protected'
+            ? result.error.message
+            : 'Could not save imported backup to browser storage (storage may be blocked or full). Your existing data was left untouched.',
       }
     }
 
@@ -587,6 +593,7 @@ function App() {
     setCyclePreferences(nextData.cyclePreferences)
     setSavedNotice(null)
     setStorageWarning(null)
+    setStorageBlockedReason(null)
     setStorageError(null)
     setLoggerResetKey((count) => count + 1)
     setProfileResetKey((count) => count + 1)
@@ -613,11 +620,27 @@ function App() {
     setCyclePreferences(createDefaultCyclePreferences(false))
     setSavedNotice(null)
     setStorageWarning(null)
+    setStorageBlockedReason(null)
     setStorageError(null)
     setLoggerResetKey((count) => count + 1)
     setProfileResetKey((count) => count + 1)
 
     return { ok: true }
+  }
+
+  function handleDownloadRawRecoveryCopy() {
+    const raw = readRawStoredTrackerData()
+    if (raw === null) return
+
+    const blob = new Blob([raw], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `period-tracker-raw-recovery-${todayDate}.txt`
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   function getNoticeHeading(action: SavedPeriodNotice['action']): string {
@@ -693,24 +716,53 @@ function App() {
             </div>
           )}
 
-          {/* Restoration/migration warning */}
+          {/* Restoration/migration warning (non-dismissible while writes are protected) */}
           {storageWarning && (
             <div
               role="alert"
-              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-sage-300 bg-sage-50 px-4 py-3.5 text-sm text-sage-800"
+              className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-sm ${
+                storageBlockedReason
+                  ? 'border-dusty-300 bg-dusty-50 text-burgundy-700'
+                  : 'border-sage-300 bg-sage-50 text-sage-800'
+              }`}
             >
               <div className="flex items-start gap-2.5">
-                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-sage-700" />
+                <InfoIcon
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    storageBlockedReason ? 'text-burgundy-700' : 'text-sage-700'
+                  }`}
+                />
                 <span>{storageWarning.message}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setStorageWarning(null)}
-                aria-label="Dismiss storage warning"
-                className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-sage-800 underline-offset-4 hover:underline"
-              >
-                Dismiss
-              </button>
+              {storageBlockedReason ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadRawRecoveryCopy}
+                    className="inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-dusty-300 bg-surface px-3.5 text-xs font-semibold text-burgundy-700 transition hover:bg-dusty-100"
+                  >
+                    Download raw copy
+                  </button>
+                  {activeNav !== 'settings' && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectNav('settings')}
+                      className="inline-flex min-h-[36px] shrink-0 items-center rounded-full bg-burgundy-700 px-3.5 text-xs font-semibold text-surface transition hover:bg-burgundy-800"
+                    >
+                      Open Settings
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStorageWarning(null)}
+                  aria-label="Dismiss storage warning"
+                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-sage-800 underline-offset-4 hover:underline"
+                >
+                  Dismiss
+                </button>
+              )}
             </div>
           )}
 

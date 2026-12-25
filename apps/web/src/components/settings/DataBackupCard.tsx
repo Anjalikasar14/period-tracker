@@ -30,19 +30,35 @@ const EXPORT_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
+  timeZoneName: 'short',
 })
 
-function summarizeProfileFields(data: StoredTrackerData): string[] {
+function summarizeProfileValues(data: StoredTrackerData): string[] {
   const fields: string[] = []
   const prefs = data.cyclePreferences
-  if (prefs.displayName) fields.push('Display name')
-  if (prefs.height) fields.push('Height')
-  if (prefs.weight) fields.push('Weight')
-  if (prefs.usualCycleLengthDays !== null) fields.push('Usual cycle length')
-  if (prefs.usualPeriodDurationDays !== null) {
-    fields.push('Usual period duration')
+  if (prefs.displayName) fields.push(`Name: ${prefs.displayName}`)
+  if (prefs.height) {
+    fields.push(
+      prefs.height.unit === 'cm'
+        ? `Height: ${prefs.height.cm} cm`
+        : `Height: ${prefs.height.feet} ft ${prefs.height.inches} in`,
+    )
   }
-  if (prefs.regularity) fields.push('Regularity')
+  if (prefs.weight) {
+    fields.push(`Weight: ${prefs.weight.value} ${prefs.weight.unit}`)
+  }
+  if (prefs.usualCycleLengthDays !== null) {
+    fields.push(`Cycle length: ${prefs.usualCycleLengthDays}d`)
+  }
+  if (prefs.usualPeriodDurationDays !== null) {
+    fields.push(`Period duration: ${prefs.usualPeriodDurationDays}d`)
+  }
+  if (prefs.regularity) {
+    fields.push(`Regularity: ${prefs.regularity.replace('_', ' ')}`)
+  }
+  fields.push(
+    `Ovulation estimates: ${prefs.showOvulationEstimates ? 'Shown' : 'Hidden'}`,
+  )
   return fields
 }
 
@@ -85,7 +101,8 @@ export function DataBackupCard({
       document.body.appendChild(anchor)
       anchor.click()
       document.body.removeChild(anchor)
-      URL.revokeObjectURL(url)
+      // Defer revocation briefly so browsers finish starting the download stream.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 
       setStatusMessage({
         kind: 'success',
@@ -178,8 +195,9 @@ export function DataBackupCard({
   const previewCheckInCount = preview
     ? Object.keys(preview.data.logsByDate).length
     : 0
-  const previewProfileFields = preview
-    ? summarizeProfileFields(preview.data)
+  const currentProfileValues = summarizeProfileValues(currentData)
+  const previewProfileValues = preview
+    ? summarizeProfileValues(preview.data)
     : []
 
   const formattedExportedAt =
@@ -302,6 +320,9 @@ export function DataBackupCard({
                 </strong>{' '}
                 daily {currentCheckInCount === 1 ? 'check-in' : 'check-ins'}
               </p>
+              <p className="mt-1.5 text-ink-muted">
+                Profile: {currentProfileValues.join(' · ')}
+              </p>
             </div>
 
             <div className="rounded-xl border border-lavender-300 bg-surface p-3.5 text-xs">
@@ -318,11 +339,8 @@ export function DataBackupCard({
                 </strong>{' '}
                 daily {previewCheckInCount === 1 ? 'check-in' : 'check-ins'}
               </p>
-              <p className="mt-1 text-ink-muted">
-                Profile fields:{' '}
-                {previewProfileFields.length > 0
-                  ? previewProfileFields.join(', ')
-                  : 'None set'}
+              <p className="mt-1.5 text-ink-muted">
+                Profile: {previewProfileValues.join(' · ')}
               </p>
             </div>
           </div>
