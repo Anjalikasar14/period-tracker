@@ -41,6 +41,8 @@ export type MoodOption = 'calm' | 'happy' | 'tired' | 'sensitive' | 'focused'
 
 export type CalendarDayStatus = 'period' | 'estimated' | 'normal'
 
+export type PeriodDayRole = 'start' | 'end' | 'single' | 'middle'
+
 export type CalendarMonth = {
   year: number
   monthIndex: number // 0 = January ... 11 = December

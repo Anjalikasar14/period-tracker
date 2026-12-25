@@ -8,6 +8,7 @@ import {
   parseDateToUtcMs,
 } from '@period-tracker/shared'
 import { useMemo, useState } from 'react'
+import { CalendarView } from './components/calendar/CalendarView'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
 import { LogPeriodModal } from './components/dashboard/LogPeriodModal'
 import { PeriodCalendar } from './components/dashboard/PeriodCalendar'
@@ -38,6 +39,7 @@ import {
   type EstimatedFertileWindow,
   type EstimatedWindow,
   type NavId,
+  type PeriodDayRole,
   type PeriodLogEntry,
   type StorageError,
   type StorageWarning,
@@ -98,6 +100,67 @@ function expandEpisodeDates(records: readonly PeriodLogEntry[]): Set<DateString>
   return dates
 }
 
+/**
+ * Maps each logged period day to a visual role (start / end / single / middle).
+ * Ongoing periods (no endDate) mark ONLY startDate and never project into future days.
+ * Safely prioritizes boundary edges when legacy records overlap.
+ */
+function buildPeriodDayRoles(
+  records: readonly PeriodLogEntry[],
+): Map<DateString, PeriodDayRole> {
+  const roles = new Map<DateString, PeriodDayRole>()
+
+  function setRole(date: DateString, nextRole: PeriodDayRole) {
+    const existing = roles.get(date)
+    if (!existing) {
+      roles.set(date, nextRole)
+      return
+    }
+    if (existing === 'single' || nextRole === 'single') {
+      roles.set(date, 'single')
+    } else if (
+      (existing === 'start' && nextRole === 'end') ||
+      (existing === 'end' && nextRole === 'start')
+    ) {
+      roles.set(date, 'single')
+    } else if (existing === 'middle') {
+      roles.set(date, nextRole)
+    }
+  }
+
+  for (const record of records) {
+    if (!isValidDateString(record.startDate)) continue
+
+    if (!record.endDate || !isValidDateString(record.endDate)) {
+      setRole(record.startDate, 'start')
+      continue
+    }
+
+    if (compareDateStrings(record.endDate, record.startDate) < 0) {
+      setRole(record.startDate, 'start')
+      continue
+    }
+
+    if (record.startDate === record.endDate) {
+      setRole(record.startDate, 'single')
+      continue
+    }
+
+    setRole(record.startDate, 'start')
+    setRole(record.endDate, 'end')
+
+    let cursor = addDays(record.startDate, 1)
+    let guard = 0
+    while (compareDateStrings(cursor, record.endDate) < 0 && guard < 366) {
+      setRole(cursor, 'middle')
+      cursor = addDays(cursor, 1)
+      guard += 1
+    }
+  }
+
+  return roles
+}
+
 type SavedPeriodNotice = {
   action: 'added' | 'updated' | 'extended' | 'merged' | 'deleted' | 'setup'
   label: string
@@ -155,6 +218,11 @@ function App() {
 
   const periodDates = useMemo(
     () => expandEpisodeDates(periodRecords),
+    [periodRecords],
+  )
+
+  const periodDayRoles = useMemo(
+    () => buildPeriodDayRoles(periodRecords),
     [periodRecords],
   )
 
@@ -229,9 +297,21 @@ function App() {
     return false
   }
 
-  function handleOpenNewPeriodModal() {
+  function handleOpenNewPeriodModal(defaultStartDate?: DateString) {
+    if (
+      defaultStartDate &&
+      isValidDateString(defaultStartDate) &&
+      compareDateStrings(defaultStartDate, todayDate) <= 0
+    ) {
+      setSelectedDate(defaultStartDate)
+    }
     setEditingPeriodRecord(null)
     setIsLogPeriodOpen(true)
+  }
+
+  function handleGoToToday() {
+    setVisibleMonth(getCalendarMonthFromDate(todayDate))
+    setSelectedDate(todayDate)
   }
 
   function handleOpenEditPeriodModal(record: PeriodLogEntry) {
@@ -589,7 +669,7 @@ function App() {
             <DashboardHeader
               displayName={cyclePreferences.displayName}
               dateLabel={todayLabel}
-              onOpenLogPeriod={handleOpenNewPeriodModal}
+              onOpenLogPeriod={() => handleOpenNewPeriodModal()}
             />
           ) : (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -605,7 +685,7 @@ function App() {
               {activeNav === 'history' && (
                 <button
                   type="button"
-                  onClick={handleOpenNewPeriodModal}
+                  onClick={() => handleOpenNewPeriodModal()}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700 active:scale-[0.99] sm:w-auto sm:shrink-0"
                 >
                   <PlusIcon className="h-4 w-4" />
@@ -726,6 +806,7 @@ function App() {
                     todayDate={todayDate}
                     selectedDate={selectedDate}
                     periodDates={periodDates}
+                    periodDayRoles={periodDayRoles}
                     logsByDate={logsByDate}
                     estimatedWindow={estimatedWindow}
                     estimatedFertileWindow={estimatedFertileWindow}
@@ -736,6 +817,7 @@ function App() {
                     onNextMonth={() =>
                       setVisibleMonth((month) => shiftMonth(month, 1))
                     }
+                    onGoToToday={handleGoToToday}
                   />
                 </div>
 
@@ -750,12 +832,39 @@ function App() {
                 </div>
               </div>
             </div>
+          ) : activeNav === 'calendar' ? (
+            <CalendarView
+              visibleMonth={visibleMonth}
+              todayDate={todayDate}
+              selectedDate={selectedDate}
+              periodRecords={periodRecords}
+              periodDates={periodDates}
+              periodDayRoles={periodDayRoles}
+              logsByDate={logsByDate}
+              currentDailyLog={currentDailyLog}
+              estimatedWindow={estimatedWindow}
+              estimatedFertileWindow={estimatedFertileWindow}
+              loggerResetKey={loggerResetKey}
+              onSelectDate={setSelectedDate}
+              onPrevMonth={() =>
+                setVisibleMonth((month) => shiftMonth(month, -1))
+              }
+              onNextMonth={() =>
+                setVisibleMonth((month) => shiftMonth(month, 1))
+              }
+              onGoToToday={handleGoToToday}
+              onUpdateDailyLog={handleUpdateDailyLog}
+              onConfirmDailyLogSave={handleConfirmDailyLogSave}
+              onLogPeriodForDate={(date) => handleOpenNewPeriodModal(date)}
+              onEditPeriod={handleOpenEditPeriodModal}
+              onDeletePeriod={handleDeletePeriod}
+            />
           ) : activeNav === 'history' ? (
             <CycleHistoryView
               records={periodRecords}
               logsByDate={logsByDate}
               cycleSummary={cycleSummary}
-              onOpenLogPeriod={handleOpenNewPeriodModal}
+              onOpenLogPeriod={() => handleOpenNewPeriodModal()}
               onEditRecord={handleOpenEditPeriodModal}
               onDeleteRecord={handleDeletePeriod}
               onMergeCloseGroup={handleMergeCloseGroup}

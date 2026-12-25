@@ -12,6 +12,7 @@ import type {
   EstimatedFertileWindow,
   EstimatedWindow,
   FlowLevel,
+  PeriodDayRole,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
@@ -21,12 +22,14 @@ type PeriodCalendarProps = {
   todayDate: DateString
   selectedDate: DateString
   periodDates: ReadonlySet<DateString>
+  periodDayRoles: ReadonlyMap<DateString, PeriodDayRole>
   logsByDate: Record<DateString, DailyLogEntry>
   estimatedWindow: EstimatedWindow | null
   estimatedFertileWindow: EstimatedFertileWindow | null
   onSelectDate: (date: DateString) => void
   onPrevMonth: () => void
   onNextMonth: () => void
+  onGoToToday: () => void
 }
 
 const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -61,6 +64,13 @@ const FLOW_DOT_COUNT: Record<Exclude<FlowLevel, 'none'>, number> = {
   light: 2,
   medium: 3,
   heavy: 4,
+}
+
+const PERIOD_ROLE_ARIA: Record<PeriodDayRole, string> = {
+  start: 'period start date',
+  end: 'period end date',
+  single: 'period start and end date',
+  middle: 'period day',
 }
 
 function getDayStatus(
@@ -126,10 +136,7 @@ function FlowIndicator({ flow }: { flow: FlowLevel }) {
   return (
     <span aria-hidden="true" className="flex items-center gap-[2px]">
       {Array.from({ length: count }).map((_, index) => (
-        <span
-          key={index}
-          className="h-1 w-1 rounded-full bg-blush-700"
-        />
+        <span key={index} className="h-1 w-1 rounded-full bg-blush-700" />
       ))}
     </span>
   )
@@ -140,18 +147,25 @@ export function PeriodCalendar({
   todayDate,
   selectedDate,
   periodDates,
+  periodDayRoles,
   logsByDate,
   estimatedWindow,
   estimatedFertileWindow,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
+  onGoToToday,
 }: PeriodCalendarProps) {
   const { label, firstWeekdayOffset, dates } = buildMonthDates(visibleMonth)
   const leadingBlanks = Array.from({ length: firstWeekdayOffset })
   const todayShortLabel = SHORT_TODAY_FORMATTER.format(
     new Date(parseDateToUtcMs(todayDate)),
   )
+
+  const todayParsed = new Date(parseDateToUtcMs(todayDate))
+  const isViewingCurrentMonth =
+    visibleMonth.year === todayParsed.getUTCFullYear() &&
+    visibleMonth.monthIndex === todayParsed.getUTCMonth()
 
   return (
     <Card className="p-5 sm:p-6">
@@ -160,12 +174,15 @@ export function PeriodCalendar({
           <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
             Period Calendar
           </h2>
-          <p className="mt-1 text-sm text-ink-muted">
+          <p
+            aria-live="polite"
+            className="mt-1 text-sm text-ink-muted"
+          >
             {label} · Koi bhi date tap karke check-in karo
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="neutral">
             {estimatedWindow?.fallbackSource === 'preference'
               ? 'Setup preference'
@@ -175,6 +192,16 @@ export function PeriodCalendar({
                   ? 'Estimated window'
                   : 'No estimate yet'}
           </Badge>
+
+          <button
+            type="button"
+            onClick={onGoToToday}
+            disabled={isViewingCurrentMonth && selectedDate === todayDate}
+            aria-label={`Jump to today, ${todayShortLabel}`}
+            className="min-h-[38px] rounded-xl border border-border-soft bg-surface px-3 text-xs font-medium text-ink-secondary transition hover:border-lavender-300 hover:bg-lavender-50 hover:text-plum-700 disabled:cursor-default disabled:opacity-50 disabled:hover:border-border-soft disabled:hover:bg-surface disabled:hover:text-ink-secondary"
+          >
+            Today
+          </button>
 
           <div className="flex items-center gap-1.5">
             <button
@@ -244,7 +271,13 @@ export function PeriodCalendar({
             periodDates,
             estimatedWindow,
           )
-          const dailyFlow = logsByDate[dateString]?.flow ?? null
+          const periodRole = periodDayRoles.get(dateString) ?? null
+          const dayLog = logsByDate[dateString]
+          const dailyFlow = dayLog?.flow ?? null
+          const hasMoodLogged = dayLog?.mood !== null && dayLog?.mood !== undefined
+          const symptomCount = dayLog?.symptoms.length ?? 0
+          const hasMoodOrSymptoms = hasMoodLogged || symptomCount > 0
+
           const isToday = dateString === todayDate
           const isSelected = dateString === selectedDate
           const isEstimatedOvulation =
@@ -260,7 +293,14 @@ export function PeriodCalendar({
 
           if (status === 'period') {
             cellClasses =
-              'bg-blush-100/80 text-blush-700 font-semibold hover:bg-blush-200/75'
+              'bg-blush-100/85 text-blush-700 font-semibold hover:bg-blush-200/75'
+            if (periodRole === 'single') {
+              cellClasses += ' border-x-[3px] border-x-blush-600'
+            } else if (periodRole === 'start') {
+              cellClasses += ' border-l-[3px] border-l-blush-600'
+            } else if (periodRole === 'end') {
+              cellClasses += ' border-r-[3px] border-r-blush-600'
+            }
           } else if (status === 'estimated') {
             cellClasses =
               'border border-dashed border-lavender-300 bg-lavender-50 text-plum-700 font-medium hover:bg-lavender-100'
@@ -279,8 +319,8 @@ export function PeriodCalendar({
             ),
           ]
           if (isToday) ariaParts.push('today')
-          if (status === 'period') {
-            ariaParts.push('within logged period range')
+          if (status === 'period' && periodRole) {
+            ariaParts.push(PERIOD_ROLE_ARIA[periodRole])
           } else if (status === 'estimated') {
             ariaParts.push(
               estimatedWindow?.fallbackSource === 'preference'
@@ -293,10 +333,27 @@ export function PeriodCalendar({
           if (dailyFlow !== null) {
             ariaParts.push(FLOW_ARIA_LABELS[dailyFlow])
           }
+          if (hasMoodLogged) {
+            ariaParts.push('mood logged')
+          }
+          if (symptomCount > 0) {
+            ariaParts.push(
+              `${symptomCount} ${symptomCount === 1 ? 'symptom' : 'symptoms'} logged`,
+            )
+          }
           if (isEstimatedOvulation) {
             ariaParts.push('estimated ovulation day, not confirmed')
           } else if (isEstimatedFertile) {
             ariaParts.push('estimated fertile window, not confirmed')
+          }
+
+          const titleParts: string[] = []
+          if (dailyFlow !== null) titleParts.push(FLOW_ARIA_LABELS[dailyFlow])
+          if (hasMoodLogged) titleParts.push('Mood logged')
+          if (symptomCount > 0) {
+            titleParts.push(
+              `${symptomCount} ${symptomCount === 1 ? 'symptom' : 'symptoms'}`,
+            )
           }
 
           return (
@@ -306,11 +363,18 @@ export function PeriodCalendar({
               onClick={() => onSelectDate(dateString)}
               aria-pressed={isSelected}
               aria-label={ariaParts.join(', ')}
-              title={
-                dailyFlow !== null ? FLOW_ARIA_LABELS[dailyFlow] : undefined
-              }
-              className={`relative flex aspect-square min-h-[40px] flex-col items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
+              title={titleParts.length > 0 ? titleParts.join(' · ') : undefined}
+              className={`relative flex aspect-square min-h-[42px] flex-col items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
             >
+              {/* Top-left diamond marker for logged mood/symptoms */}
+              {hasMoodOrSymptoms && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 left-1.5 h-1.5 w-1.5 rotate-45 rounded-[1px] bg-plum-600"
+                />
+              )}
+
+              {/* Top-right marker for estimated fertile / ovulation day */}
               {isEstimatedFertile && (
                 <span
                   aria-hidden="true"
@@ -321,9 +385,11 @@ export function PeriodCalendar({
                   }`}
                 />
               )}
+
               <span className={dailyFlow !== null ? '-translate-y-0.5' : ''}>
                 {dayNumber}
               </span>
+
               {dailyFlow !== null && (
                 <span className="absolute bottom-1.5 flex items-center justify-center">
                   <FlowIndicator flow={dailyFlow} />
@@ -340,11 +406,15 @@ export function PeriodCalendar({
         })}
       </div>
 
-      {/* Legend distinguishing period range vs actual daily flow intensity */}
+      {/* Legend with distinct shapes and positions (never colour alone) */}
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft pt-4 text-xs text-ink-secondary">
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-blush-200" />
-          <span>Period range</span>
+        <div className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm border-l-[3px] border-l-blush-600 bg-blush-100" />
+          <span>Start</span>
+          <span className="h-3 w-3 rounded-sm bg-blush-100" />
+          <span>Period</span>
+          <span className="h-3 w-3 rounded-sm border-r-[3px] border-r-blush-600 bg-blush-100" />
+          <span>End</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border border-dashed border-lavender-400 bg-lavender-100" />
@@ -359,6 +429,10 @@ export function PeriodCalendar({
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border-2 border-lavender-400 bg-surface" />
           <span>Today ({todayShortLabel})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rotate-45 rounded-[1px] bg-plum-600" />
+          <span>Mood / symptoms</span>
         </div>
         <div className="flex items-center gap-2">
           <FlowIndicator flow="none" />
