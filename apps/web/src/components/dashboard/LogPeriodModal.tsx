@@ -5,6 +5,7 @@ import {
   diffInDays,
   episodesOverlap,
   isValidDateString,
+  parseDateToUtcMs,
 } from '@period-tracker/shared'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -29,6 +30,18 @@ type CloseDateCandidate = {
   target: PeriodLogEntry
   newEndDate: DateString
   gapDays: number
+}
+
+const READABLE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+function formatReadableDate(date: DateString): string {
+  if (!isValidDateString(date)) return date
+  return READABLE_DATE_FORMATTER.format(new Date(parseDateToUtcMs(date)))
 }
 
 export function LogPeriodModal({
@@ -70,6 +83,7 @@ export function LogPeriodModal({
   })
 
   const liveDuration =
+    isEditing &&
     isValidDateString(startDate) &&
     endDate.trim() !== '' &&
     isValidDateString(endDate)
@@ -97,7 +111,7 @@ export function LogPeriodModal({
       return null
     }
 
-    const trimmedEndDate = endDate.trim()
+    const trimmedEndDate = isEditing ? endDate.trim() : ''
     let validatedEndDate: DateString | undefined
 
     if (trimmedEndDate !== '') {
@@ -140,8 +154,7 @@ export function LogPeriodModal({
       : existingRecords
 
     if (
-      isEditing &&
-      startDate !== editingRecord.startDate &&
+      (!isEditing || startDate !== editingRecord.startDate) &&
       otherRecords.some((record) => record.startDate === startDate)
     ) {
       setValidationError(
@@ -269,7 +282,9 @@ export function LogPeriodModal({
                 {isEditing ? 'Update this period' : 'Log your period'}
               </h2>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Bas start date zaroori hai · saved locally (unencrypted)
+                {isEditing
+                  ? 'Start date ya optional end date update karo · saved locally'
+                  : 'Period start date confirm karo · saved locally (unencrypted)'}
               </p>
             </div>
           </div>
@@ -297,18 +312,21 @@ export function LogPeriodModal({
               </p>
               <p className="mt-1.5 text-sm text-ink-secondary">
                 <span className="font-medium text-ink">
-                  {savedSummary.startDate}
+                  {formatReadableDate(savedSummary.startDate)}
+                </span>{' '}
+                <span className="font-mono text-xs text-ink-muted">
+                  ({savedSummary.startDate})
                 </span>
                 {savedSummary.endDate ? (
                   <>
                     {' '}
                     to{' '}
                     <span className="font-medium text-ink">
-                      {savedSummary.endDate}
+                      {formatReadableDate(savedSummary.endDate)}
                     </span>
                   </>
                 ) : (
-                  ' (ongoing)'
+                  ' · Period start logged'
                 )}
               </p>
               <p className="mt-2 text-xs text-ink-muted">
@@ -397,91 +415,142 @@ export function LogPeriodModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="period-start-date"
-                  className="block text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
-                >
-                  Start Date
-                </label>
-                <input
-                  id="period-start-date"
-                  type="date"
-                  data-dialog-initial-focus
-                  value={startDate}
-                  max={todayDate}
-                  onChange={(event) => {
-                    setStartDate(event.target.value)
-                    clearFeedback()
-                  }}
-                  required
-                  aria-invalid={validationField === 'startDate'}
-                  aria-describedby={
-                    validationError && validationField === 'startDate'
-                      ? 'log-period-validation-error'
-                      : undefined
-                  }
-                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
-                />
-              </div>
+            {isEditing ? (
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="period-start-date"
+                      className="block text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+                    >
+                      Start Date
+                    </label>
+                    <input
+                      id="period-start-date"
+                      type="date"
+                      data-dialog-initial-focus
+                      value={startDate}
+                      max={todayDate}
+                      onChange={(event) => {
+                        setStartDate(event.target.value)
+                        clearFeedback()
+                      }}
+                      required
+                      aria-invalid={validationField === 'startDate'}
+                      aria-describedby={
+                        validationError && validationField === 'startDate'
+                          ? 'log-period-validation-error'
+                          : undefined
+                      }
+                      className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
+                    />
+                  </div>
 
-              <div>
-                <label
-                  htmlFor="period-end-date"
-                  className="block text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
-                >
-                  End Date (optional)
-                </label>
-                <input
-                  id="period-end-date"
-                  type="date"
-                  value={endDate}
-                  min={isValidDateString(startDate) ? startDate : undefined}
-                  max={todayDate}
-                  onChange={(event) => {
-                    setEndDate(event.target.value)
-                    clearFeedback()
-                  }}
-                  aria-invalid={validationField === 'endDate'}
-                  aria-describedby={
-                    validationError && validationField === 'endDate'
-                      ? 'log-period-validation-error'
-                      : undefined
-                  }
-                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
-                />
-              </div>
-            </div>
+                  <div>
+                    <label
+                      htmlFor="period-end-date"
+                      className="block text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+                    >
+                      End Date (optional)
+                    </label>
+                    <input
+                      id="period-end-date"
+                      type="date"
+                      value={endDate}
+                      min={isValidDateString(startDate) ? startDate : undefined}
+                      max={todayDate}
+                      onChange={(event) => {
+                        setEndDate(event.target.value)
+                        clearFeedback()
+                      }}
+                      aria-invalid={validationField === 'endDate'}
+                      aria-describedby={
+                        validationError && validationField === 'endDate'
+                          ? 'log-period-validation-error'
+                          : undefined
+                      }
+                      className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
+                    />
+                  </div>
+                </div>
 
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-border-soft bg-surface-muted/60 px-4 py-2.5 text-xs text-ink-secondary">
-              {liveDuration !== null ? (
-                <span>
-                  Period duration:{' '}
-                  <strong className="font-semibold text-ink">
-                    {liveDuration} {liveDuration === 1 ? 'day' : 'days'}
-                  </strong>{' '}
-                  (inclusive)
-                </span>
-              ) : (
-                <span>
-                  End date blank chhod sakti ho — baad mein add kar lena.
-                </span>
-              )}
-              {endDate !== '' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEndDate('')
-                    clearFeedback()
-                  }}
-                  aria-label="Clear end date"
-                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 font-semibold text-blush-700 underline-offset-2 hover:underline"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-border-soft bg-surface-muted/60 px-4 py-2.5 text-xs text-ink-secondary">
+                  {liveDuration !== null ? (
+                    <span>
+                      Period duration:{' '}
+                      <strong className="font-semibold text-ink">
+                        {liveDuration} {liveDuration === 1 ? 'day' : 'days'}
+                      </strong>{' '}
+                      (inclusive)
+                    </span>
+                  ) : (
+                    <span>
+                      End date blank chhod sakti ho — historical end dates safe
+                      rehte hain.
+                    </span>
+                  )}
+                  {endDate !== '' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEndDate('')
+                        clearFeedback()
+                      }}
+                      aria-label="Clear end date"
+                      className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 font-semibold text-blush-700 underline-offset-2 hover:underline"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-2xl border border-dusty-200 bg-dusty-50 px-4 py-3.5 text-sm text-ink-secondary">
+                  <p className="text-[11px] font-semibold tracking-wider text-burgundy-700 uppercase">
+                    Selected Period Start
+                  </p>
+                  <p className="mt-1 font-serif text-lg font-medium text-burgundy-700">
+                    {formatReadableDate(startDate)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    Confirm that a period started on{' '}
+                    <span className="font-mono font-medium text-ink">
+                      {startDate}
+                    </span>
+                    . Zaroorat ho toh date neeche change kar sakti ho.
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="period-start-date"
+                    className="block text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+                  >
+                    Period Start Date
+                  </label>
+                  <input
+                    id="period-start-date"
+                    type="date"
+                    data-dialog-initial-focus
+                    value={startDate}
+                    max={todayDate}
+                    onChange={(event) => {
+                      setStartDate(event.target.value)
+                      clearFeedback()
+                    }}
+                    required
+                    aria-invalid={validationField === 'startDate'}
+                    aria-describedby={
+                      validationError && validationField === 'startDate'
+                        ? 'log-period-validation-error'
+                        : undefined
+                    }
+                    className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="flex items-start gap-2.5 rounded-2xl border border-lavender-200 bg-lavender-50/75 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
               <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
@@ -527,7 +596,7 @@ export function LogPeriodModal({
                 type="submit"
                 className="min-h-[46px] flex-1 rounded-full bg-burgundy-700 px-4 py-3 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
               >
-                {isEditing ? 'Save Changes' : 'Save Period'}
+                {isEditing ? 'Save Changes' : 'Confirm Period Start'}
               </button>
             </div>
           </form>

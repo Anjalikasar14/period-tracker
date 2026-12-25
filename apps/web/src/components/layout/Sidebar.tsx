@@ -4,7 +4,6 @@ import { useDialogFocus } from '../../hooks/useDialogFocus'
 import type { NavId } from '../../types/tracker'
 import { LeafSprig } from '../ui/Botanicals'
 import {
-  CalendarIcon,
   CloseIcon,
   DashboardIcon,
   DropletIcon,
@@ -28,8 +27,6 @@ function NavIcon({ id, className }: { id: NavId; className?: string }) {
   switch (id) {
     case 'dashboard':
       return <DashboardIcon className={className} />
-    case 'calendar':
-      return <CalendarIcon className={className} />
     case 'history':
       return <HistoryIcon className={className} />
     case 'insights':

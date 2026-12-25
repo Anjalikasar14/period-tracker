@@ -158,25 +158,16 @@ export function CalendarView({
     <div className="space-y-5">
       {/* Subtle, welcoming hint when user hasn't logged much yet — keeps calendar front and center */}
       {!hasAnyData && (
-        <div className="flex flex-col gap-3 rounded-[24px] border border-sage-200 bg-sage-50/80 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <DaisySprig className="h-10 w-10 shrink-0" />
-            <p className="text-xs leading-relaxed text-ink-secondary sm:text-sm">
-              <strong className="font-semibold text-burgundy-700">
-                Your calendar is ready whenever you are ♡
-              </strong>{' '}
-              Koi bhi date tap karke flow, mood, ya symptoms add karo — ya apna
-              pehla period log karo.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onLogPeriodForDate(todayDate)}
-            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-2 text-xs font-semibold text-surface transition hover:bg-burgundy-800"
-          >
-            <PlusIcon className="h-3.5 w-3.5" />
-            <span>Log Period</span>
-          </button>
+        <div className="flex items-center gap-2.5 rounded-[24px] border border-sage-200 bg-sage-50/80 px-4 py-3.5">
+          <DaisySprig className="h-10 w-10 shrink-0" />
+          <p className="text-xs leading-relaxed text-ink-secondary sm:text-sm">
+            <strong className="font-semibold text-burgundy-700">
+              Your calendar is ready whenever you are ♡
+            </strong>{' '}
+            Koi bhi date select karke daily check-in add karo — ya calendar ke{' '}
+            <strong className="font-semibold text-ink">Log Period</strong>{' '}
+            button se apna pehla period start confirm karo.
+          </p>
         </div>
       )}
 
@@ -202,6 +193,7 @@ export function CalendarView({
               setConfirmingDeleteStart(null)
               onGoToToday()
             }}
+            onLogPeriodForDate={onLogPeriodForDate}
           />
         </div>
 

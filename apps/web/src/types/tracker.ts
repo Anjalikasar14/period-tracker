@@ -26,7 +26,6 @@ export type {
 
 export type NavId =
   | 'dashboard'
-  | 'calendar'
   | 'history'
   | 'insights'
   | 'profile'

@@ -11,8 +11,6 @@ import { useMemo, useState } from 'react'
 import { CalendarView } from './components/calendar/CalendarView'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
 import { LogPeriodModal } from './components/dashboard/LogPeriodModal'
-import { PeriodCalendar } from './components/dashboard/PeriodCalendar'
-import { SymptomLogger } from './components/dashboard/SymptomLogger'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
@@ -276,9 +274,7 @@ function App() {
   )
 
   const activeNavLabel =
-    activeNav === 'calendar'
-      ? 'Calendar'
-      : (NAV_ITEMS.find((item) => item.id === activeNav)?.label ?? 'Dashboard')
+    NAV_ITEMS.find((item) => item.id === activeNav)?.label ?? 'Dashboard'
 
   const currentDailyLog = logsByDate[selectedDate] ?? EMPTY_DAILY_LOG
 
@@ -717,7 +713,6 @@ function App() {
             <DashboardHeader
               displayName={cyclePreferences.displayName}
               dateLabel={todayLabel}
-              onOpenLogPeriod={() => handleOpenNewPeriodModal()}
             />
           ) : (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -738,17 +733,6 @@ function App() {
                 >
                   <PlusIcon className="h-4 w-4" />
                   <span>Log Period</span>
-                </button>
-              )}
-
-              {activeNav === 'calendar' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveNav('dashboard')}
-                  className="inline-flex min-h-[40px] w-fit items-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink sm:shrink-0"
-                >
-                  <span aria-hidden="true">←</span>
-                  <span>Back to Dashboard</span>
                 </button>
               )}
             </div>
@@ -861,67 +845,34 @@ function App() {
                 showOvulationEstimates={cyclePreferences.showOvulationEstimates}
                 onHideOvulationEstimates={handleHideOvulationEstimates}
               />
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                <div className="xl:col-span-7">
-                  <PeriodCalendar
-                    visibleMonth={visibleMonth}
-                    todayDate={todayDate}
-                    selectedDate={selectedDate}
-                    periodDates={periodDates}
-                    periodDayRoles={periodDayRoles}
-                    logsByDate={logsByDate}
-                    estimatedWindow={estimatedWindow}
-                    estimatedFertileWindow={estimatedFertileWindow}
-                    onSelectDate={setSelectedDate}
-                    onPrevMonth={() =>
-                      setVisibleMonth((month) => shiftMonth(month, -1))
-                    }
-                    onNextMonth={() =>
-                      setVisibleMonth((month) => shiftMonth(month, 1))
-                    }
-                    onGoToToday={handleGoToToday}
-                    onViewFullCalendar={() => setActiveNav('calendar')}
-                  />
-                </div>
 
-                <div className="xl:col-span-5">
-                  <SymptomLogger
-                    key={loggerResetKey}
-                    selectedDate={selectedDate}
-                    currentLog={currentDailyLog}
-                    onUpdateLog={handleUpdateDailyLog}
-                    onConfirmSave={handleConfirmDailyLogSave}
-                  />
-                </div>
-              </div>
+              <CalendarView
+                visibleMonth={visibleMonth}
+                todayDate={todayDate}
+                selectedDate={selectedDate}
+                periodRecords={periodRecords}
+                periodDates={periodDates}
+                periodDayRoles={periodDayRoles}
+                logsByDate={logsByDate}
+                currentDailyLog={currentDailyLog}
+                estimatedWindow={estimatedWindow}
+                estimatedFertileWindow={estimatedFertileWindow}
+                loggerResetKey={loggerResetKey}
+                onSelectDate={setSelectedDate}
+                onPrevMonth={() =>
+                  setVisibleMonth((month) => shiftMonth(month, -1))
+                }
+                onNextMonth={() =>
+                  setVisibleMonth((month) => shiftMonth(month, 1))
+                }
+                onGoToToday={handleGoToToday}
+                onUpdateDailyLog={handleUpdateDailyLog}
+                onConfirmDailyLogSave={handleConfirmDailyLogSave}
+                onLogPeriodForDate={(date) => handleOpenNewPeriodModal(date)}
+                onEditPeriod={handleOpenEditPeriodModal}
+                onDeletePeriod={handleDeletePeriod}
+              />
             </div>
-          ) : activeNav === 'calendar' ? (
-            <CalendarView
-              visibleMonth={visibleMonth}
-              todayDate={todayDate}
-              selectedDate={selectedDate}
-              periodRecords={periodRecords}
-              periodDates={periodDates}
-              periodDayRoles={periodDayRoles}
-              logsByDate={logsByDate}
-              currentDailyLog={currentDailyLog}
-              estimatedWindow={estimatedWindow}
-              estimatedFertileWindow={estimatedFertileWindow}
-              loggerResetKey={loggerResetKey}
-              onSelectDate={setSelectedDate}
-              onPrevMonth={() =>
-                setVisibleMonth((month) => shiftMonth(month, -1))
-              }
-              onNextMonth={() =>
-                setVisibleMonth((month) => shiftMonth(month, 1))
-              }
-              onGoToToday={handleGoToToday}
-              onUpdateDailyLog={handleUpdateDailyLog}
-              onConfirmDailyLogSave={handleConfirmDailyLogSave}
-              onLogPeriodForDate={(date) => handleOpenNewPeriodModal(date)}
-              onEditPeriod={handleOpenEditPeriodModal}
-              onDeletePeriod={handleDeletePeriod}
-            />
           ) : activeNav === 'history' ? (
             <CycleHistoryView
               records={periodRecords}
@@ -939,7 +890,7 @@ function App() {
               logsByDate={logsByDate}
               showOvulationEstimates={cyclePreferences.showOvulationEstimates}
               onOpenLogPeriod={() => handleOpenNewPeriodModal()}
-              onOpenCalendar={() => setActiveNav('calendar')}
+              onOpenCalendar={() => setActiveNav('dashboard')}
               onOpenProfile={() => setActiveNav('profile')}
             />
           ) : activeNav === 'profile' ? (

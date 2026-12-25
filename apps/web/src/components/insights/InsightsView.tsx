@@ -115,7 +115,7 @@ export function InsightsView({
             onClick={onOpenCalendar}
             className="min-h-[44px] rounded-full border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
           >
-            Open Calendar
+            Go to Dashboard
           </button>
         </div>
       </Card>

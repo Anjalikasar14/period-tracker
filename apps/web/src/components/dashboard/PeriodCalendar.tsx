@@ -19,6 +19,7 @@ import type {
 import { Badge } from '../ui/Badge'
 import { DaisySprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
+import { PlusIcon } from '../ui/Icons'
 
 type PeriodCalendarProps = {
   visibleMonth: CalendarMonth
@@ -33,7 +34,7 @@ type PeriodCalendarProps = {
   onPrevMonth: () => void
   onNextMonth: () => void
   onGoToToday: () => void
-  onViewFullCalendar?: () => void
+  onLogPeriodForDate?: (date: DateString) => void
 }
 
 const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -159,7 +160,7 @@ export function PeriodCalendar({
   onPrevMonth,
   onNextMonth,
   onGoToToday,
-  onViewFullCalendar,
+  onLogPeriodForDate,
 }: PeriodCalendarProps) {
   const { label, firstWeekdayOffset, dates } = buildMonthDates(visibleMonth)
   const leadingBlanks = Array.from({ length: firstWeekdayOffset })
@@ -171,6 +172,7 @@ export function PeriodCalendar({
   const isViewingCurrentMonth =
     visibleMonth.year === todayParsed.getUTCFullYear() &&
     visibleMonth.monthIndex === todayParsed.getUTCMonth()
+  const isSelectedFuture = compareDateStrings(selectedDate, todayDate) > 0
 
   const dayButtonRefs = useRef<Map<DateString, HTMLButtonElement>>(new Map())
   const [rovingFocusDate, setRovingFocusDate] = useState<DateString | null>(
@@ -248,6 +250,28 @@ export function PeriodCalendar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onLogPeriodForDate && (
+            <button
+              type="button"
+              onClick={() => onLogPeriodForDate(selectedDate)}
+              disabled={isSelectedFuture}
+              aria-label={
+                isSelectedFuture
+                  ? 'Cannot log a period on a future date'
+                  : `Log period starting ${selectedDate}`
+              }
+              title={
+                isSelectedFuture
+                  ? 'Select today or a past date to log a period'
+                  : `Log period starting ${selectedDate}`
+              }
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Log Period</span>
+            </button>
+          )}
+
           <Badge variant="neutral">
             {estimatedWindow?.fallbackSource === 'preference'
               ? 'Setup preference'
@@ -540,19 +564,6 @@ export function PeriodCalendar({
           </div>
         )}
       </div>
-
-      {onViewFullCalendar && (
-        <div className="mt-4 flex justify-end border-t border-border-soft pt-3.5">
-          <button
-            type="button"
-            onClick={onViewFullCalendar}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50 px-4 py-1.5 text-xs font-semibold text-sage-800 transition hover:bg-sage-100"
-          >
-            <span>View full calendar</span>
-            <span aria-hidden="true">→</span>
-          </button>
-        </div>
-      )}
     </Card>
   )
 }
