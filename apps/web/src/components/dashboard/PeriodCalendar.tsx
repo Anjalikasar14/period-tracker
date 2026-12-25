@@ -173,6 +173,8 @@ export function PeriodCalendar({
     visibleMonth.year === todayParsed.getUTCFullYear() &&
     visibleMonth.monthIndex === todayParsed.getUTCMonth()
   const isSelectedFuture = compareDateStrings(selectedDate, todayDate) > 0
+  const isSelectedAlreadyPeriod = periodDates.has(selectedDate)
+  const isLogPeriodDisabled = isSelectedFuture || isSelectedAlreadyPeriod
 
   const dayButtonRefs = useRef<Map<DateString, HTMLButtonElement>>(new Map())
   const [rovingFocusDate, setRovingFocusDate] = useState<DateString | null>(
@@ -254,16 +256,20 @@ export function PeriodCalendar({
             <button
               type="button"
               onClick={() => onLogPeriodForDate(selectedDate)}
-              disabled={isSelectedFuture}
+              disabled={isLogPeriodDisabled}
               aria-label={
                 isSelectedFuture
                   ? 'Cannot log a period on a future date'
-                  : `Log period starting ${selectedDate}`
+                  : isSelectedAlreadyPeriod
+                    ? `Period already logged on ${selectedDate}`
+                    : `Log period start on ${selectedDate}`
               }
               title={
                 isSelectedFuture
                   ? 'Select today or a past date to log a period'
-                  : `Log period starting ${selectedDate}`
+                  : isSelectedAlreadyPeriod
+                    ? `Period already logged on ${selectedDate}`
+                    : `Log period start on ${selectedDate}`
               }
               className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >

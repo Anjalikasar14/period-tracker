@@ -201,6 +201,7 @@ function App() {
     initialLoad.warning,
   )
   const [storageError, setStorageError] = useState<StorageError | null>(null)
+  const [logPeriodError, setLogPeriodError] = useState<string | null>(null)
   const [savedNotice, setSavedNotice] = useState<SavedPeriodNotice | null>(null)
 
   // Actual historical calculations stay strictly separate from setup preferences.
@@ -299,24 +300,78 @@ function App() {
     return false
   }
 
-  function handleOpenNewPeriodModal(defaultStartDate?: DateString) {
-    if (
-      defaultStartDate &&
-      isValidDateString(defaultStartDate) &&
-      compareDateStrings(defaultStartDate, todayDate) <= 0
-    ) {
-      setSelectedDate(defaultStartDate)
+  function handleQuickLogPeriod(date?: DateString) {
+    const targetDate =
+      date && isValidDateString(date) ? date : todayDate
+
+    setSelectedDate(targetDate)
+
+    if (compareDateStrings(targetDate, todayDate) > 0) {
+      setSavedNotice(null)
+      setLogPeriodError(
+        `Future dates log nahi kar sakte. Please select ${todayDate} or earlier on the calendar.`,
+      )
+      return
     }
-    setEditingPeriodRecord(null)
-    setIsLogPeriodOpen(true)
+
+    if (periodRecords.some((record) => record.startDate === targetDate)) {
+      setSavedNotice(null)
+      setLogPeriodError(
+        `${targetDate} par ek period pehle se logged hai. Existing entry Edit ya Delete kar sakti ho.`,
+      )
+      return
+    }
+
+    const candidate: PeriodLogEntry = { startDate: targetDate }
+    const overlapping = periodRecords.find((record) =>
+      episodesOverlap(candidate, record),
+    )
+    if (overlapping) {
+      const range = overlapping.endDate
+        ? `${overlapping.startDate} to ${overlapping.endDate}`
+        : overlapping.startDate
+      setSavedNotice(null)
+      setLogPeriodError(
+        `${targetDate} existing period (${range}) ke saath overlap ho raha hai.`,
+      )
+      return
+    }
+
+    setLogPeriodError(null)
+    const nextPeriodRecords = [...periodRecords, candidate]
+    setPeriodRecords(nextPeriodRecords)
+    const persisted = persistSnapshot(
+      nextPeriodRecords,
+      logsByDate,
+      cyclePreferences,
+    )
+
+    if (persisted) {
+      const readableDate = FULL_DATE_FORMATTER.format(
+        new Date(parseDateToUtcMs(targetDate)),
+      )
+      setSavedNotice({
+        action: 'added',
+        label: `${readableDate} (${targetDate})`,
+      })
+    } else {
+      setSavedNotice(null)
+    }
   }
 
   function handleGoToToday() {
     setVisibleMonth(getCalendarMonthFromDate(todayDate))
     setSelectedDate(todayDate)
+    setLogPeriodError(null)
+  }
+
+  function handleSelectDate(date: DateString) {
+    setSelectedDate(date)
+    setLogPeriodError(null)
   }
 
   function handleOpenEditPeriodModal(record: PeriodLogEntry) {
+    setLogPeriodError(null)
     setEditingPeriodRecord(record)
     setIsLogPeriodOpen(true)
   }
@@ -728,11 +783,11 @@ function App() {
               {activeNav === 'history' && (
                 <button
                   type="button"
-                  onClick={() => handleOpenNewPeriodModal()}
+                  onClick={() => setActiveNav('dashboard')}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-burgundy-700 px-6 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99] sm:w-auto sm:shrink-0"
                 >
                   <PlusIcon className="h-4 w-4" />
-                  <span>Log Period</span>
+                  <span>Log on Calendar</span>
                 </button>
               )}
             </div>
@@ -773,6 +828,27 @@ function App() {
                 type="button"
                 onClick={() => setStorageError(null)}
                 aria-label="Dismiss storage error"
+                className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Direct period-logging validation notice */}
+          {logPeriodError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blush-300 bg-blush-50 px-4 py-3.5 text-sm text-blush-700"
+            >
+              <div className="flex items-start gap-2.5">
+                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
+                <span>{logPeriodError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLogPeriodError(null)}
+                aria-label="Dismiss period logging error"
                 className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
               >
                 Dismiss
@@ -858,7 +934,7 @@ function App() {
                 estimatedWindow={estimatedWindow}
                 estimatedFertileWindow={estimatedFertileWindow}
                 loggerResetKey={loggerResetKey}
-                onSelectDate={setSelectedDate}
+                onSelectDate={handleSelectDate}
                 onPrevMonth={() =>
                   setVisibleMonth((month) => shiftMonth(month, -1))
                 }
@@ -868,7 +944,7 @@ function App() {
                 onGoToToday={handleGoToToday}
                 onUpdateDailyLog={handleUpdateDailyLog}
                 onConfirmDailyLogSave={handleConfirmDailyLogSave}
-                onLogPeriodForDate={(date) => handleOpenNewPeriodModal(date)}
+                onLogPeriodForDate={handleQuickLogPeriod}
                 onEditPeriod={handleOpenEditPeriodModal}
                 onDeletePeriod={handleDeletePeriod}
               />
@@ -878,7 +954,7 @@ function App() {
               records={periodRecords}
               logsByDate={logsByDate}
               cycleSummary={cycleSummary}
-              onOpenLogPeriod={() => handleOpenNewPeriodModal()}
+              onOpenLogPeriod={() => setActiveNav('dashboard')}
               onEditRecord={handleOpenEditPeriodModal}
               onDeleteRecord={handleDeletePeriod}
               onMergeCloseGroup={handleMergeCloseGroup}
@@ -889,7 +965,7 @@ function App() {
               cycleSummary={cycleSummary}
               logsByDate={logsByDate}
               showOvulationEstimates={cyclePreferences.showOvulationEstimates}
-              onOpenLogPeriod={() => handleOpenNewPeriodModal()}
+              onOpenLogPeriod={() => setActiveNav('dashboard')}
               onOpenCalendar={() => setActiveNav('dashboard')}
               onOpenProfile={() => setActiveNav('profile')}
             />
@@ -957,8 +1033,8 @@ function App() {
         />
       )}
 
-      {/* Conditionally mounted so each open starts with fresh modal state */}
-      {isLogPeriodOpen && (
+      {/* Conditionally mounted strictly when editing an existing period record */}
+      {isLogPeriodOpen && editingPeriodRecord !== null && (
         <LogPeriodModal
           defaultDate={selectedDate}
           todayDate={todayDate}
