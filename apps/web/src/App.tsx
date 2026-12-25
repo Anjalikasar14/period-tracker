@@ -50,7 +50,7 @@ const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
 })
 
 const EMPTY_DAILY_LOG: DailyLogEntry = {
-  flow: 'none',
+  flow: null,
   mood: null,
   symptoms: [],
 }
@@ -278,7 +278,7 @@ function App() {
         : entry.startDate
       setSavedNotice({
         action,
-        label: `${rangeText} · ${entry.flow} flow`,
+        label: rangeText,
       })
     } else {
       setSavedNotice(null)
@@ -343,7 +343,9 @@ function App() {
     const mergedEpisode: PeriodLogEntry = {
       startDate: group.suggestedStartDate,
       endDate: group.suggestedEndDate,
-      flow: earliest.flow,
+      ...(earliest.legacyOverallFlow
+        ? { legacyOverallFlow: earliest.legacyOverallFlow }
+        : {}),
     }
 
     const nextPeriodRecords = [
@@ -410,7 +412,6 @@ function App() {
         ...periodRecords,
         {
           startDate: payload.lastPeriodStartDate,
-          flow: 'medium',
         },
       ]
     }
@@ -454,7 +455,7 @@ function App() {
     const existing = logsByDate[date] ?? EMPTY_DAILY_LOG
     const nextEntry = updater(existing)
     const isEmpty =
-      nextEntry.flow === 'none' &&
+      nextEntry.flow === null &&
       nextEntry.mood === null &&
       nextEntry.symptoms.length === 0
 
@@ -472,7 +473,7 @@ function App() {
   function handleConfirmDailyLogSave(date: DateString): boolean {
     const current = logsByDate[date] ?? EMPTY_DAILY_LOG
     const isEmpty =
-      current.flow === 'none' &&
+      current.flow === null &&
       current.mood === null &&
       current.symptoms.length === 0
 
@@ -641,6 +642,7 @@ function App() {
                     todayDate={todayDate}
                     selectedDate={selectedDate}
                     periodDates={periodDates}
+                    logsByDate={logsByDate}
                     estimatedWindow={estimatedWindow}
                     onSelectDate={setSelectedDate}
                     onPrevMonth={() =>
@@ -666,6 +668,7 @@ function App() {
           ) : activeNav === 'history' ? (
             <CycleHistoryView
               records={periodRecords}
+              logsByDate={logsByDate}
               cycleSummary={cycleSummary}
               onOpenLogPeriod={handleOpenNewPeriodModal}
               onEditRecord={handleOpenEditPeriodModal}

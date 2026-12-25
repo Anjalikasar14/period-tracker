@@ -42,7 +42,11 @@ export function SymptomLogger({
   const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null)
 
   function handleFlowChange(flow: FlowLevel) {
-    const persisted = onUpdateLog(selectedDate, (entry) => ({ ...entry, flow }))
+    // Clicking the active chip toggles back to `null` ("Not logged").
+    const persisted = onUpdateLog(selectedDate, (entry) => ({
+      ...entry,
+      flow: entry.flow === flow ? null : flow,
+    }))
     setSaveStatus(persisted ? null : { date: selectedDate, persisted: false })
   }
 
@@ -91,11 +95,21 @@ export function SymptomLogger({
         <Badge variant="blush">Local only</Badge>
       </div>
 
-      {/* Flow section */}
+      {/* Daily flow section — works on ANY date, including outside period ranges */}
       <div className="mt-6">
-        <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
-          Flow
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+            Daily Flow
+          </p>
+          <span className="text-xs text-ink-muted">
+            {currentLog.flow === null
+              ? 'Not logged'
+              : currentLog.flow === 'none'
+                ? 'No bleeding'
+                : currentLog.flow.charAt(0).toUpperCase() +
+                  currentLog.flow.slice(1)}
+          </span>
+        </div>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {FLOW_OPTIONS.map((option) => {
             const isActive = currentLog.flow === option.value
@@ -107,7 +121,9 @@ export function SymptomLogger({
                 aria-pressed={isActive}
                 className={`min-h-[38px] rounded-full px-4 py-1.5 text-xs font-medium transition ${
                   isActive
-                    ? 'bg-blush-600 text-white shadow-sm'
+                    ? option.value === 'none'
+                      ? 'bg-ink text-white shadow-sm'
+                      : 'bg-blush-600 text-white shadow-sm'
                     : 'border border-border-soft bg-surface-muted/65 text-ink-secondary hover:border-blush-200 hover:bg-blush-50 hover:text-blush-700'
                 }`}
               >

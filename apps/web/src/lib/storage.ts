@@ -21,6 +21,7 @@ import {
 } from '../types/tracker'
 
 export const TRACKER_STORAGE_KEY = 'period-tracker-data'
+export const MAX_DISPLAY_NAME_LENGTH = 40
 
 const VALID_FLOW_LEVELS = new Set<string>(FLOW_OPTIONS.map((o) => o.value))
 const VALID_PERIOD_FLOW_LEVELS = new Set<string>(
@@ -34,8 +35,6 @@ const VALID_REGULARITIES = new Set<string>([
   'often_irregular',
   'unsure',
 ])
-
-export const MAX_DISPLAY_NAME_LENGTH = 40
 
 export function createDefaultCyclePreferences(
   onboardingCompleted = false,
@@ -85,22 +84,26 @@ function isPositiveInteger(value: unknown): value is number {
 function sanitizePeriodRecords(
   raw: unknown,
   todayDate: DateString,
+  fromLegacySchema: boolean,
 ): {
   periodRecords: PeriodLogEntry[]
   skippedCount: number
   adjustedEndDateCount: number
+  migratedLegacyFlowCount: number
 } {
   if (!Array.isArray(raw)) {
     return {
       periodRecords: [],
       skippedCount: raw === undefined ? 0 : 1,
       adjustedEndDateCount: 0,
+      migratedLegacyFlowCount: 0,
     }
   }
 
   const byStartDate = new Map<DateString, PeriodLogEntry>()
   let skippedCount = 0
   let adjustedEndDateCount = 0
+  let migratedLegacyFlowCount = 0
 
   for (const item of raw) {
     if (!isPlainObject(item)) {
@@ -108,18 +111,17 @@ function sanitizePeriodRecords(
       continue
     }
 
-    const { startDate, flow, endDate } = item
+    const { startDate, endDate } = item
 
     if (
       !isValidDateString(startDate) ||
-      compareDateStrings(startDate, todayDate) > 0 ||
-      !isValidPeriodFlowLevel(flow)
+      compareDateStrings(startDate, todayDate) > 0
     ) {
       skippedCount += 1
       continue
     }
 
-    let cleanedEntry: PeriodLogEntry = { startDate, flow }
+    let cleanedEntry: PeriodLogEntry = { startDate }
 
     if (endDate !== undefined) {
       if (
@@ -127,10 +129,27 @@ function sanitizePeriodRecords(
         compareDateStrings(endDate, startDate) >= 0 &&
         compareDateStrings(endDate, todayDate) <= 0
       ) {
-        cleanedEntry = { startDate, flow, endDate }
+        cleanedEntry = { ...cleanedEntry, endDate }
       } else {
         adjustedEndDateCount += 1
       }
+    }
+
+    // Preserve old v1/v2 overall `flow` strictly as read-only `legacyOverallFlow`.
+    // NEVER convert it into fabricated daily flow entries inside `logsByDate`.
+    if (isValidPeriodFlowLevel(item.legacyOverallFlow)) {
+      cleanedEntry = {
+        ...cleanedEntry,
+        legacyOverallFlow: item.legacyOverallFlow,
+      }
+    } else if (fromLegacySchema && isValidPeriodFlowLevel(item.flow)) {
+      cleanedEntry = {
+        ...cleanedEntry,
+        legacyOverallFlow: item.flow,
+      }
+      migratedLegacyFlowCount += 1
+    } else if (item.legacyOverallFlow !== undefined) {
+      skippedCount += 1
     }
 
     if (byStartDate.has(startDate)) {
@@ -145,7 +164,12 @@ function sanitizePeriodRecords(
     compareDateStrings(a.startDate, b.startDate),
   )
 
-  return { periodRecords, skippedCount, adjustedEndDateCount }
+  return {
+    periodRecords,
+    skippedCount,
+    adjustedEndDateCount,
+    migratedLegacyFlowCount,
+  }
 }
 
 function sanitizeLogsByDate(raw: unknown): {
@@ -168,14 +192,22 @@ function sanitizeLogsByDate(raw: unknown): {
       continue
     }
 
-    const flow = isValidFlowLevel(entry.flow) ? entry.flow : null
+    const flowValid =
+      entry.flow === null ||
+      entry.flow === undefined ||
+      isValidFlowLevel(entry.flow)
     const moodValid = entry.mood === null || isValidMoodOption(entry.mood)
     const rawSymptoms = entry.symptoms
 
-    if (flow === null || !moodValid || !Array.isArray(rawSymptoms)) {
+    if (!flowValid || !moodValid || !Array.isArray(rawSymptoms)) {
       skippedCount += 1
       continue
     }
+
+    const normalizedFlow: FlowLevel | null =
+      entry.flow === null || entry.flow === undefined
+        ? null
+        : (entry.flow as FlowLevel)
 
     const uniqueSymptoms: string[] = []
     let hadInvalidSymptom = false
@@ -197,7 +229,7 @@ function sanitizeLogsByDate(raw: unknown): {
     }
 
     logsByDate[dateKey] = {
-      flow,
+      flow: normalizedFlow,
       mood: entry.mood === null ? null : (entry.mood as MoodOption),
       symptoms: uniqueSymptoms,
     }
@@ -233,7 +265,10 @@ function sanitizeCyclePreferences(
   }
 
   let usualPeriodDurationDays: number | null = null
-  if (raw.usualPeriodDurationDays === null || raw.usualPeriodDurationDays === undefined) {
+  if (
+    raw.usualPeriodDurationDays === null ||
+    raw.usualPeriodDurationDays === undefined
+  ) {
     usualPeriodDurationDays = null
   } else if (isPositiveInteger(raw.usualPeriodDurationDays)) {
     usualPeriodDurationDays = raw.usualPeriodDurationDays
@@ -242,7 +277,10 @@ function sanitizeCyclePreferences(
   }
 
   let usualCycleLengthDays: number | null = null
-  if (raw.usualCycleLengthDays === null || raw.usualCycleLengthDays === undefined) {
+  if (
+    raw.usualCycleLengthDays === null ||
+    raw.usualCycleLengthDays === undefined
+  ) {
     usualCycleLengthDays = null
   } else if (isPositiveInteger(raw.usualCycleLengthDays)) {
     usualCycleLengthDays = raw.usualCycleLengthDays
@@ -305,8 +343,9 @@ function classifyStorageError(error: unknown): StorageError {
 }
 
 /**
- * Loads, migrates (v1 -> v2), and validates locally stored tracker data without
- * silently deleting or merging records or logging personal data to the console.
+ * Loads, migrates (v1/v2 -> v3), and validates locally stored tracker data.
+ * Never fabricates daily flow entries from old overall flow values and never
+ * logs personal tracking data to the console.
  */
 export function loadTrackerData(todayDate: DateString): {
   data: StoredTrackerData
@@ -358,7 +397,11 @@ export function loadTrackerData(todayDate: DateString): {
 
   const version = parsed.schemaVersion
 
-  if (version !== 1 && version !== TRACKER_STORAGE_SCHEMA_VERSION) {
+  if (
+    version !== 1 &&
+    version !== 2 &&
+    version !== TRACKER_STORAGE_SCHEMA_VERSION
+  ) {
     return {
       data: createEmptyTrackerData(),
       warning: {
@@ -369,27 +412,31 @@ export function loadTrackerData(todayDate: DateString): {
     }
   }
 
-  const periodResult = sanitizePeriodRecords(parsed.periodRecords, todayDate)
+  const fromLegacySchema = version === 1 || version === 2
+  const periodResult = sanitizePeriodRecords(
+    parsed.periodRecords,
+    todayDate,
+    fromLegacySchema,
+  )
   const logResult = sanitizeLogsByDate(parsed.logsByDate)
 
-  // Safe v1 -> v2 migration: never fabricates end dates, never deletes/merges records.
-  const isMigratedFromV1 = version === 1
-  const preferencesResult = isMigratedFromV1
-    ? {
-        cyclePreferences: createDefaultCyclePreferences(
+  const preferencesResult =
+    version === 1
+      ? {
+          cyclePreferences: createDefaultCyclePreferences(
+            periodResult.periodRecords.length > 0,
+          ),
+          invalidFieldCount: 0,
+        }
+      : sanitizeCyclePreferences(
+          parsed.cyclePreferences,
           periodResult.periodRecords.length > 0,
-        ),
-        invalidFieldCount: 0,
-      }
-    : sanitizeCyclePreferences(
-        parsed.cyclePreferences,
-        periodResult.periodRecords.length > 0,
-      )
+        )
 
   const warningParts: string[] = []
 
   if (periodResult.skippedCount > 0) {
-    const noun = periodResult.skippedCount === 1 ? 'record' : 'records'
+    const noun = periodResult.skippedCount === 1 ? 'entry' : 'entries'
     warningParts.push(
       `${periodResult.skippedCount} invalid, duplicate, or future period ${noun}`,
     )
@@ -420,9 +467,15 @@ export function loadTrackerData(todayDate: DateString): {
   if (warningParts.length > 0) {
     warning = {
       kind: 'partial-invalid',
-      message: `${isMigratedFromV1 ? 'Updated storage format (nothing was deleted or combined automatically). ' : ''}Some stored items were skipped during validation: ${warningParts.join(', ')}.`,
+      message: `${fromLegacySchema ? 'Updated storage format (nothing was deleted or converted into daily flow automatically). ' : ''}Some stored items were skipped during validation: ${warningParts.join(', ')}.`,
     }
-  } else if (isMigratedFromV1) {
+  } else if (periodResult.migratedLegacyFlowCount > 0) {
+    warning = {
+      kind: 'migrated-legacy-flow',
+      message:
+        'Your saved data was loaded safely. Older overall flow values were preserved as read-only notes (not converted into daily entries) — going forward, log daily flow in Daily Check-in.',
+    }
+  } else if (version === 1) {
     warning = {
       kind: 'migrated-v1',
       message:
@@ -442,7 +495,7 @@ export function loadTrackerData(todayDate: DateString): {
 }
 
 /**
- * Persists tracker data (schema v2) to browser localStorage.
+ * Persists tracker data (schema v3) to browser localStorage.
  * Never logs personal tracking records to the console.
  */
 export function saveTrackerData(

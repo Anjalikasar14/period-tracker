@@ -7,8 +7,10 @@ import { WEEKDAY_LABELS } from '../../data/mockData'
 import type {
   CalendarDayStatus,
   CalendarMonth,
+  DailyLogEntry,
   DateString,
   EstimatedWindow,
+  FlowLevel,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
@@ -18,6 +20,7 @@ type PeriodCalendarProps = {
   todayDate: DateString
   selectedDate: DateString
   periodDates: ReadonlySet<DateString>
+  logsByDate: Record<DateString, DailyLogEntry>
   estimatedWindow: EstimatedWindow | null
   onSelectDate: (date: DateString) => void
   onPrevMonth: () => void
@@ -42,6 +45,21 @@ const SHORT_TODAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   timeZone: 'UTC',
 })
+
+const FLOW_ARIA_LABELS: Record<FlowLevel, string> = {
+  none: 'No bleeding logged',
+  spotting: 'Spotting flow logged',
+  light: 'Light flow logged',
+  medium: 'Medium flow logged',
+  heavy: 'Heavy flow logged',
+}
+
+const FLOW_DOT_COUNT: Record<Exclude<FlowLevel, 'none'>, number> = {
+  spotting: 1,
+  light: 2,
+  medium: 3,
+  heavy: 4,
+}
 
 function getDayStatus(
   date: DateString,
@@ -71,7 +89,6 @@ function buildMonthDates(month: CalendarMonth): {
     Date.UTC(month.year, month.monthIndex + 1, 0),
   ).getUTCDate()
 
-  // Convert JS weekday (0 = Sun ... 6 = Sat) to Monday-first offset (0 = Mon ... 6 = Sun).
   const firstWeekdayOffset = (new Date(firstDayMs).getUTCDay() + 6) % 7
 
   const dates = Array.from({ length: daysInMonth }, (_, index) => {
@@ -89,11 +106,39 @@ function buildMonthDates(month: CalendarMonth): {
   }
 }
 
+/**
+ * Renders flow intensity using dot count (1–4 filled dots) or a hollow circle
+ * for explicit "No bleeding", so intensity never relies on colour alone.
+ */
+function FlowIndicator({ flow }: { flow: FlowLevel }) {
+  if (flow === 'none') {
+    return (
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 rounded-full border border-ink-muted bg-transparent"
+      />
+    )
+  }
+
+  const count = FLOW_DOT_COUNT[flow]
+  return (
+    <span aria-hidden="true" className="flex items-center gap-[2px]">
+      {Array.from({ length: count }).map((_, index) => (
+        <span
+          key={index}
+          className="h-1 w-1 rounded-full bg-blush-700"
+        />
+      ))}
+    </span>
+  )
+}
+
 export function PeriodCalendar({
   visibleMonth,
   todayDate,
   selectedDate,
   periodDates,
+  logsByDate,
   estimatedWindow,
   onSelectDate,
   onPrevMonth,
@@ -182,7 +227,6 @@ export function PeriodCalendar({
           </div>
         ))}
 
-        {/* Empty cells before the 1st of the month */}
         {leadingBlanks.map((_, index) => (
           <div
             key={`${visibleMonth.year}-${visibleMonth.monthIndex}-blank-${index}`}
@@ -197,6 +241,7 @@ export function PeriodCalendar({
             periodDates,
             estimatedWindow,
           )
+          const dailyFlow = logsByDate[dateString]?.flow ?? null
           const isToday = dateString === todayDate
           const isSelected = dateString === selectedDate
 
@@ -205,7 +250,7 @@ export function PeriodCalendar({
 
           if (status === 'period') {
             cellClasses =
-              'bg-blush-100 text-blush-700 font-semibold hover:bg-blush-200/80'
+              'bg-blush-100/80 text-blush-700 font-semibold hover:bg-blush-200/75'
           } else if (status === 'estimated') {
             cellClasses =
               'border border-dashed border-lavender-300 bg-lavender-50 text-plum-700 font-medium hover:bg-lavender-100'
@@ -218,19 +263,26 @@ export function PeriodCalendar({
             cellClasses += ' ring-2 ring-lavender-400'
           }
 
-          const ariaDate = FULL_DAY_ARIA_FORMATTER.format(
-            new Date(parseDateToUtcMs(dateString)),
-          )
-          const statusDescription =
-            status === 'period'
-              ? ', logged period day'
-              : status === 'estimated'
-                ? estimatedWindow?.fallbackSource === 'preference'
-                  ? ', preference-based starting window'
-                  : estimatedWindow?.fallbackSource === 'default'
-                    ? ', default estimate window'
-                    : ', estimated upcoming window'
-                : ''
+          const ariaParts: string[] = [
+            FULL_DAY_ARIA_FORMATTER.format(
+              new Date(parseDateToUtcMs(dateString)),
+            ),
+          ]
+          if (isToday) ariaParts.push('today')
+          if (status === 'period') {
+            ariaParts.push('within logged period range')
+          } else if (status === 'estimated') {
+            ariaParts.push(
+              estimatedWindow?.fallbackSource === 'preference'
+                ? 'preference-based starting window'
+                : estimatedWindow?.fallbackSource === 'default'
+                  ? 'default estimate window'
+                  : 'estimated upcoming window',
+            )
+          }
+          if (dailyFlow !== null) {
+            ariaParts.push(FLOW_ARIA_LABELS[dailyFlow])
+          }
 
           return (
             <button
@@ -238,14 +290,24 @@ export function PeriodCalendar({
               type="button"
               onClick={() => onSelectDate(dateString)}
               aria-pressed={isSelected}
-              aria-label={`${ariaDate}${isToday ? ', today' : ''}${statusDescription}`}
-              className={`relative flex aspect-square min-h-[38px] items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
+              aria-label={ariaParts.join(', ')}
+              title={
+                dailyFlow !== null ? FLOW_ARIA_LABELS[dailyFlow] : undefined
+              }
+              className={`relative flex aspect-square min-h-[40px] flex-col items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
             >
-              <span>{dayNumber}</span>
-              {isToday && (
+              <span className={dailyFlow !== null ? '-translate-y-0.5' : ''}>
+                {dayNumber}
+              </span>
+              {dailyFlow !== null && (
+                <span className="absolute bottom-1.5 flex items-center justify-center">
+                  <FlowIndicator flow={dailyFlow} />
+                </span>
+              )}
+              {isToday && dailyFlow === null && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-plum-600"
+                  className="absolute bottom-1.5 h-1 w-1 rounded-full bg-plum-600"
                 />
               )}
             </button>
@@ -253,25 +315,39 @@ export function PeriodCalendar({
         })}
       </div>
 
-      {/* Legend */}
-      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border-soft pt-4 text-xs text-ink-secondary">
+      {/* Legend distinguishing period range vs actual daily flow intensity */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft pt-4 text-xs text-ink-secondary">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-blush-200" />
-          <span>Logged period day</span>
+          <span>Period range</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border border-dashed border-lavender-400 bg-lavender-100" />
           <span>
             {estimatedWindow?.fallbackSource === 'preference'
-              ? 'Preference-based window'
+              ? 'Preference window'
               : estimatedWindow?.fallbackSource === 'default'
-                ? 'Default estimate window'
+                ? 'Default window'
                 : 'Estimated window'}
           </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full border-2 border-lavender-400 bg-surface" />
           <span>Today ({todayShortLabel})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <FlowIndicator flow="none" />
+          <span>No bleeding</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <FlowIndicator flow="spotting" />
+          <span className="text-[11px] text-ink-muted">1</span>
+          <FlowIndicator flow="light" />
+          <span className="text-[11px] text-ink-muted">2</span>
+          <FlowIndicator flow="medium" />
+          <span className="text-[11px] text-ink-muted">3</span>
+          <FlowIndicator flow="heavy" />
+          <span className="text-[11px] text-ink-muted">4 dots: flow</span>
         </div>
       </div>
     </Card>

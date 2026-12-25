@@ -71,17 +71,22 @@ export type SymptomOption = {
 }
 
 export type DailyLogEntry = {
-  flow: FlowLevel
+  /**
+   * `null` means flow was not logged for this date.
+   * `'none'` means the user explicitly logged "No bleeding".
+   */
+  flow: FlowLevel | null
   mood: MoodOption | null
   symptoms: string[]
 }
 
 /**
- * Represents one menstrual period episode (not an individual bleeding day).
- * `flow` stores the overall flow for the episode.
+ * Represents one menstrual period (start date + optional end date).
+ * Daily flow is stored separately per date inside `logsByDate`.
+ * `legacyOverallFlow` is a read-only value preserved ONLY from v1/v2 records.
  */
 export type PeriodLogEntry = PeriodRecord & {
-  flow: PeriodFlowLevel
+  legacyOverallFlow?: PeriodFlowLevel
 }
 
 /**
@@ -95,7 +100,7 @@ export type CyclePreferences = {
   onboardingCompleted: boolean
 }
 
-export const TRACKER_STORAGE_SCHEMA_VERSION = 2 as const
+export const TRACKER_STORAGE_SCHEMA_VERSION = 3 as const
 
 export type StoredTrackerData = {
   schemaVersion: typeof TRACKER_STORAGE_SCHEMA_VERSION
@@ -111,6 +116,7 @@ export type StorageWarning = {
     | 'partial-invalid'
     | 'unavailable'
     | 'migrated-v1'
+    | 'migrated-legacy-flow'
   message: string
 }
 

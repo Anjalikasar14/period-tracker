@@ -8,12 +8,7 @@ import {
 } from '@period-tracker/shared'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PERIOD_FLOW_OPTIONS } from '../../data/mockData'
-import type {
-  DateString,
-  PeriodFlowLevel,
-  PeriodLogEntry,
-} from '../../types/tracker'
+import type { DateString, PeriodLogEntry } from '../../types/tracker'
 import { CheckIcon, CloseIcon, DropletIcon, InfoIcon } from '../ui/Icons'
 
 type LogPeriodModalProps = {
@@ -48,12 +43,10 @@ export function LogPeriodModal({
     compareDateStrings(defaultDate, todayDate) > 0 ? todayDate : defaultDate
   const initialStartDate = editingRecord?.startDate ?? clampedDefaultDate
   const initialEndDate = editingRecord?.endDate ?? ''
-  const initialFlow = editingRecord?.flow ?? 'medium'
 
   // Local modal state kept completely separate from SymptomLogger.
   const [startDate, setStartDate] = useState<DateString>(initialStartDate)
   const [endDate, setEndDate] = useState<string>(initialEndDate)
-  const [flow, setFlow] = useState<PeriodFlowLevel>(initialFlow)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [closeCandidate, setCloseCandidate] =
     useState<CloseDateCandidate | null>(null)
@@ -61,7 +54,6 @@ export function LogPeriodModal({
   const [savedSummary, setSavedSummary] = useState<{
     startDate: DateString
     endDate?: DateString
-    flow: PeriodFlowLevel
     extended: boolean
   } | null>(null)
 
@@ -125,9 +117,14 @@ export function LogPeriodModal({
       validatedEndDate = trimmedEndDate
     }
 
-    const candidate: PeriodLogEntry = validatedEndDate
-      ? { startDate, endDate: validatedEndDate, flow }
-      : { startDate, flow }
+    // Preserve any existing read-only legacyOverallFlow when editing an older v1/v2 record.
+    const candidate: PeriodLogEntry = {
+      startDate,
+      ...(validatedEndDate ? { endDate: validatedEndDate } : {}),
+      ...(editingRecord?.legacyOverallFlow
+        ? { legacyOverallFlow: editingRecord.legacyOverallFlow }
+        : {}),
+    }
 
     const otherRecords = isEditing
       ? existingRecords.filter(
@@ -170,7 +167,6 @@ export function LogPeriodModal({
     setSavedSummary({
       startDate: entry.startDate,
       endDate: entry.endDate,
-      flow: entry.flow,
       extended: false,
     })
     setSaveOutcome(persisted ? 'persisted' : 'memory-only')
@@ -215,7 +211,6 @@ export function LogPeriodModal({
     setSavedSummary({
       startDate: closeCandidate.target.startDate,
       endDate: closeCandidate.newEndDate,
-      flow: closeCandidate.target.flow,
       extended: true,
     })
     setCloseCandidate(null)
@@ -284,11 +279,9 @@ export function LogPeriodModal({
             </div>
             <div>
               <p className="font-serif text-lg font-medium text-ink">
-                {savedSummary.extended
+                {savedSummary.extended || isEditing
                   ? 'Period updated ♡'
-                  : isEditing
-                    ? 'Period updated ♡'
-                    : 'Saved in your browser ♡'}
+                  : 'Saved in your browser ♡'}
               </p>
               <p className="mt-1.5 text-sm text-ink-secondary">
                 <span className="font-medium text-ink">
@@ -304,8 +297,10 @@ export function LogPeriodModal({
                   </>
                 ) : (
                   ' (ongoing)'
-                )}{' '}
-                · {savedSummary.flow} overall flow.
+                )}
+              </p>
+              <p className="mt-2 text-xs text-ink-muted">
+                Daily flow alag se Daily Check-in mein log kar sakti ho.
               </p>
             </div>
             <button
@@ -357,8 +352,8 @@ export function LogPeriodModal({
                   <strong className="font-semibold text-ink">
                     {closeCandidate.target.startDate}
                   </strong>{' '}
-                  period. Ye sirf ek review prompt hai (medical rule nahi) —
-                  kya pichle period ko extend karna hai ya alag save karna hai?
+                  period. Ye sirf ek review prompt hai (medical rule nahi) — kya
+                  pichle period ko extend karna hai ya alag save karna hai?
                 </p>
               </div>
             </div>
@@ -463,6 +458,28 @@ export function LogPeriodModal({
               )}
             </div>
 
+            <div className="flex items-start gap-2.5 rounded-2xl border border-lavender-200 bg-lavender-50/75 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
+              <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
+              <p>
+                Flow roz change hota hai — daily flow (No bleeding, Spotting,
+                Light, Medium, Heavy) aap{' '}
+                <strong className="font-semibold text-ink">
+                  Daily Check-in
+                </strong>{' '}
+                mein har date ke liye alag se log kar sakti ho.
+              </p>
+            </div>
+
+            {editingRecord?.legacyOverallFlow && (
+              <p className="text-[11px] text-ink-muted">
+                Older overall note preserved (read-only):{' '}
+                <strong className="font-medium capitalize text-ink-secondary">
+                  {editingRecord.legacyOverallFlow}
+                </strong>
+                . Ye daily flow entries mein convert nahi hota.
+              </p>
+            )}
+
             {validationError && (
               <p
                 role="alert"
@@ -472,36 +489,7 @@ export function LogPeriodModal({
               </p>
             )}
 
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
-                Overall Flow Level
-              </p>
-              <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                {PERIOD_FLOW_OPTIONS.map((option) => {
-                  const isActive = flow === option.value
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setFlow(option.value)}
-                      aria-pressed={isActive}
-                      className={`min-h-[58px] rounded-2xl border px-3.5 py-3 text-left transition ${
-                        isActive
-                          ? 'border-blush-400 bg-blush-50 text-blush-700 ring-1 ring-blush-300'
-                          : 'border-border-soft bg-surface text-ink-secondary hover:border-blush-200 hover:bg-blush-50/40'
-                      }`}
-                    >
-                      <p className="text-sm font-medium">{option.label}</p>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        {option.description}
-                      </p>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onClose}

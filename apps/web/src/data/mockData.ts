@@ -48,7 +48,7 @@ export const SAMPLE_CALENDAR_MONTH: SampleCalendarMonth = {
 export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export const FLOW_OPTIONS: { value: FlowLevel; label: string }[] = [
-  { value: 'none', label: 'None' },
+  { value: 'none', label: 'No bleeding' },
   { value: 'spotting', label: 'Spotting' },
   { value: 'light', label: 'Light' },
   { value: 'medium', label: 'Medium' },

@@ -1,15 +1,18 @@
 import {
+  addDays,
   calculatePeriodDuration,
   compareDateStrings,
   findCloseStartGroups,
+  isValidDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
 import { useMemo, useState } from 'react'
 import type {
   CloseStartGroup,
   CycleSummary,
+  DailyLogEntry,
   DateString,
-  PeriodFlowLevel,
+  FlowLevel,
   PeriodLogEntry,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
@@ -18,6 +21,7 @@ import { DropletIcon, InfoIcon, PlusIcon } from '../ui/Icons'
 
 type CycleHistoryViewProps = {
   records: PeriodLogEntry[]
+  logsByDate: Record<DateString, DailyLogEntry>
   cycleSummary: CycleSummary
   onOpenLogPeriod: () => void
   onEditRecord: (record: PeriodLogEntry) => void
@@ -38,20 +42,21 @@ const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 })
 
-const FLOW_LABELS: Record<PeriodFlowLevel, string> = {
+const FLOW_LABELS: Record<FlowLevel, string> = {
+  none: 'No bleeding',
   spotting: 'Spotting',
   light: 'Light',
   medium: 'Medium',
   heavy: 'Heavy',
 }
 
-function getFlowBadgeVariant(
-  flow: PeriodFlowLevel,
-): 'blush' | 'lavender' | 'neutral' {
-  if (flow === 'heavy' || flow === 'medium') return 'blush'
-  if (flow === 'light') return 'lavender'
-  return 'neutral'
-}
+const FLOW_SUMMARY_ORDER: FlowLevel[] = [
+  'heavy',
+  'medium',
+  'light',
+  'spotting',
+  'none',
+]
 
 function formatEpisodeRange(record: PeriodLogEntry): string {
   const startLabel = FULL_DATE_FORMATTER.format(
@@ -73,8 +78,50 @@ function getGroupKey(group: CloseStartGroup): string {
   return group.startDates.join('|')
 }
 
+/**
+ * Counts ONLY explicitly logged daily flow entries within the period range.
+ * Missing/unlogged days are NEVER counted as "No bleeding".
+ */
+function summarizeLoggedDailyFlow(
+  record: PeriodLogEntry,
+  logsByDate: Record<DateString, DailyLogEntry>,
+): { loggedDaysCount: number; parts: string[] } {
+  if (!isValidDateString(record.startDate)) {
+    return { loggedDaysCount: 0, parts: [] }
+  }
+
+  const effectiveEnd =
+    record.endDate &&
+    isValidDateString(record.endDate) &&
+    compareDateStrings(record.endDate, record.startDate) >= 0
+      ? record.endDate
+      : record.startDate
+
+  const counts = new Map<FlowLevel, number>()
+  let loggedDaysCount = 0
+  let cursor = record.startDate
+  let guard = 0
+
+  while (compareDateStrings(cursor, effectiveEnd) <= 0 && guard < 366) {
+    const flow = logsByDate[cursor]?.flow ?? null
+    if (flow !== null) {
+      counts.set(flow, (counts.get(flow) ?? 0) + 1)
+      loggedDaysCount += 1
+    }
+    cursor = addDays(cursor, 1)
+    guard += 1
+  }
+
+  const parts = FLOW_SUMMARY_ORDER.filter((flow) => (counts.get(flow) ?? 0) > 0).map(
+    (flow) => `${FLOW_LABELS[flow]} (${counts.get(flow)}d)`,
+  )
+
+  return { loggedDaysCount, parts }
+}
+
 export function CycleHistoryView({
   records,
+  logsByDate,
   cycleSummary,
   onOpenLogPeriod,
   onEditRecord,
@@ -124,8 +171,8 @@ export function CycleHistoryView({
           Abhi koi period logged nahi hai
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-secondary">
-          Your cycle, your pace. Pehla period log karte hi yaha tumhari
-          timeline aur cycle lengths dikhengi.
+          Your cycle, your pace. Pehla period log karte hi yaha tumhari timeline
+          aur cycle lengths dikhengi.
         </p>
         <button
           type="button"
@@ -240,7 +287,7 @@ export function CycleHistoryView({
         )
       })}
 
-      {/* Reverse-chronological episode list */}
+      {/* Reverse-chronological logged period list */}
       <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -262,6 +309,10 @@ export function CycleHistoryView({
             const isLatest =
               cycleSummary.latestPeriodStartDate === record.startDate
             const isConfirmingDelete = confirmingDeleteDate === record.startDate
+            const dailyFlowSummary = summarizeLoggedDailyFlow(
+              record,
+              logsByDate,
+            )
 
             return (
               <li
@@ -274,11 +325,14 @@ export function CycleHistoryView({
                       <p className="font-serif text-base font-medium text-ink">
                         {formatEpisodeRange(record)}
                       </p>
-                      <Badge variant={getFlowBadgeVariant(record.flow)}>
-                        {FLOW_LABELS[record.flow]} flow
-                      </Badge>
                       {!record.endDate && (
                         <Badge variant="neutral">Ongoing</Badge>
+                      )}
+                      {record.legacyOverallFlow && (
+                        <Badge variant="neutral">
+                          Legacy overall:{' '}
+                          {FLOW_LABELS[record.legacyOverallFlow]}
+                        </Badge>
                       )}
                     </div>
 
@@ -322,6 +376,21 @@ export function CycleHistoryView({
                         <span>No next period logged yet</span>
                       )}
                     </div>
+
+                    <p className="text-xs text-ink-muted">
+                      {dailyFlowSummary.loggedDaysCount > 0 ? (
+                        <>
+                          Daily flow logged:{' '}
+                          <span className="font-medium text-ink-secondary">
+                            {dailyFlowSummary.parts.join(', ')}
+                          </span>
+                        </>
+                      ) : (
+                        <span>
+                          No daily flow logged yet — add it in Daily Check-in.
+                        </span>
+                      )}
+                    </p>
                   </div>
 
                   {!isConfirmingDelete && (
