@@ -12,6 +12,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'history', label: 'Cycle History' },
   { id: 'insights', label: 'Insights' },
+  { id: 'companion', label: 'AI Companion' },
   { id: 'profile', label: 'My Profile' },
   { id: 'settings', label: 'Settings' },
 ]

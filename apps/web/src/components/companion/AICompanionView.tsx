@@ -1,0 +1,638 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
+import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
+import {
+  fetchCompanionStatus,
+  sendCompanionMessage,
+} from '../../lib/companionApi'
+import {
+  buildCompanionContext,
+  describeIncludedContext,
+} from '../../lib/companionContext'
+import {
+  clearCompanionMessages,
+  loadCompanionData,
+  saveCompanionData,
+} from '../../lib/companionStorage'
+import type {
+  CompanionMessage,
+  CompanionPermissions,
+  CompanionStatusResponse,
+  CompanionUsedContextSummary,
+} from '../../types/companion'
+import type {
+  CyclePreferences,
+  CycleSummary,
+  DailyLogEntry,
+  DateString,
+  PeriodLogEntry,
+} from '../../types/tracker'
+import { Badge } from '../ui/Badge'
+import { FloralCluster, LeafSprig, WavyRule } from '../ui/Botanicals'
+import { Card } from '../ui/Card'
+import { InfoIcon, SparkleIcon } from '../ui/Icons'
+
+type AICompanionViewProps = {
+  periodRecords: readonly PeriodLogEntry[]
+  cycleSummary: CycleSummary
+  logsByDate: Record<DateString, DailyLogEntry>
+  cyclePreferences: CyclePreferences
+}
+
+const STARTER_PROMPTS = [
+  {
+    category: 'Cycle Education',
+    text: 'Explain follicular vs luteal phase in simple language.',
+  },
+  {
+    category: 'Cycle Education',
+    text: 'Why do period cramps happen and what gentle habits help?',
+  },
+  {
+    category: 'Wellness',
+    text: 'Iron-rich foods and hydration ideas during periods.',
+  },
+  {
+    category: 'Wellness',
+    text: 'How can sleep and stress affect cycle regularity?',
+  },
+]
+
+const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function formatContextSummaryPills(
+  summary: CompanionUsedContextSummary | null | undefined,
+): string[] {
+  if (!summary) return []
+  const labels: string[] = []
+  if (summary.includedPeriodHistory) labels.push('Period history')
+  if (summary.includedDailyLogs) labels.push('Daily logs')
+  if (summary.includedProfile) labels.push('Profile')
+  return labels
+}
+
+function makeMessageId(): string {
+  return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function AICompanionView({
+  periodRecords,
+  cycleSummary,
+  logsByDate,
+  cyclePreferences,
+}: AICompanionViewProps) {
+  const [initialState] = useState(() => loadCompanionData())
+  const [permissions, setPermissions] = useState<CompanionPermissions>(
+    initialState.data.permissions,
+  )
+  const [messages, setMessages] = useState<CompanionMessage[]>(
+    initialState.data.messages,
+  )
+  const [storageWarning, setStorageWarning] = useState<string | null>(
+    initialState.warning,
+  )
+  const [status, setStatus] = useState<CompanionStatusResponse | null>(null)
+  const [isCheckingStatus, setIsCheckingStatus] = useState(true)
+  const [draft, setDraft] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [requestError, setRequestError] = useState<{
+    message: string
+    safetyMessage?: string | null
+  } | null>(null)
+  const [isConfirmingClear, setIsConfirmingClear] = useState(false)
+
+  const cancelClearRef = useRef<HTMLButtonElement | null>(null)
+  const threadEndRef = useRef<HTMLDivElement | null>(null)
+
+  useInlineConfirmFocus({
+    isOpen: isConfirmingClear,
+    focusRef: cancelClearRef,
+    onCancel: () => setIsConfirmingClear(false),
+  })
+
+  async function refreshStatus() {
+    setIsCheckingStatus(true)
+    const next = await fetchCompanionStatus()
+    setStatus(next)
+    setIsCheckingStatus(false)
+  }
+
+  useEffect(() => {
+    let active = true
+    fetchCompanionStatus().then((next) => {
+      if (!active) return
+      setStatus(next)
+      setIsCheckingStatus(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages.length, isSending])
+
+  const loggedDaysCount = Object.values(logsByDate).filter(
+    (entry) =>
+      entry.flow !== null || entry.mood !== null || entry.symptoms.length > 0,
+  ).length
+
+  const sharedPreview = describeIncludedContext(
+    permissions,
+    periodRecords.length,
+    loggedDaysCount,
+  )
+
+  function persistState(
+    nextPermissions: CompanionPermissions,
+    nextMessages: CompanionMessage[],
+  ) {
+    const result = saveCompanionData({
+      schemaVersion: 1,
+      permissions: nextPermissions,
+      messages: nextMessages,
+    })
+    if (!result.ok) {
+      setStorageWarning(result.error.message)
+    }
+  }
+
+  function handleTogglePermission(key: keyof CompanionPermissions) {
+    const nextPermissions: CompanionPermissions = {
+      ...permissions,
+      [key]: !permissions[key],
+    }
+    setPermissions(nextPermissions)
+    persistState(nextPermissions, messages)
+  }
+
+  async function submitText(rawText: string) {
+    const trimmed = rawText.trim()
+    if (!trimmed || isSending) return
+
+    setRequestError(null)
+    setIsSending(true)
+
+    const userMessage: CompanionMessage = {
+      id: makeMessageId(),
+      role: 'user',
+      content: trimmed,
+      createdAt: new Date().toISOString(),
+    }
+
+    const previousMessages = messages
+    const withUser = [...previousMessages, userMessage]
+    setMessages(withUser)
+    setDraft('')
+    persistState(permissions, withUser)
+
+    const filteredContext = buildCompanionContext({
+      permissions,
+      periodRecords,
+      cycleSummary,
+      logsByDate,
+      cyclePreferences,
+    })
+
+    const result = await sendCompanionMessage({
+      message: trimmed,
+      history: previousMessages,
+      permissions,
+      context: filteredContext,
+    })
+
+    if (result.ok) {
+      const assistantMessage: CompanionMessage = {
+        id: makeMessageId(),
+        role: 'assistant',
+        content: result.reply,
+        createdAt: new Date().toISOString(),
+        safetyNotice: result.safetyNotice,
+        usedContextSummary: result.usedContextSummary,
+        provider: result.provider,
+        model: result.model,
+      }
+      const nextMessages = [...withUser, assistantMessage]
+      setMessages(nextMessages)
+      persistState(permissions, nextMessages)
+    } else {
+      setRequestError({
+        message: result.message,
+        safetyMessage: result.safetyNotice?.message ?? null,
+      })
+    }
+
+    setIsSending(false)
+  }
+
+  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void submitText(draft)
+  }
+
+  function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      void submitText(draft)
+    }
+  }
+
+  function handleConfirmClearChat() {
+    const result = clearCompanionMessages(permissions)
+    setMessages([])
+    setRequestError(null)
+    setIsConfirmingClear(false)
+    if (!result.ok) {
+      setStorageWarning(result.error.message)
+    }
+  }
+
+  const permissionItems: {
+    key: keyof CompanionPermissions
+    title: string
+    description: string
+  }[] = [
+    {
+      key: 'allowPeriodHistory',
+      title: 'Period history & cycle summary',
+      description: `${periodRecords.length} logged ${
+        periodRecords.length === 1 ? 'period' : 'periods'
+      }, avg length & estimated window (estimates only).`,
+    },
+    {
+      key: 'allowDailyLogs',
+      title: 'Recent daily flow, mood & symptoms',
+      description: `Up to 14 explicitly logged days (${loggedDaysCount} available). Unlogged days are never sent as "No bleeding".`,
+    },
+    {
+      key: 'allowProfile',
+      title: 'Personal profile & preferences',
+      description:
+        'Display name, usual cycle/period preferences, regularity, height & weight (never used for ovulation math).',
+    },
+  ]
+
+  return (
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+      {/* Left column: Provider status + Granular opt-in consent controls */}
+      <div className="space-y-5 xl:col-span-4">
+        <Card className="p-5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <LeafSprig className="h-7 w-7 shrink-0" />
+              <h2 className="font-serif text-lg font-medium text-burgundy-700">
+                Connection Status
+              </h2>
+            </div>
+            <Badge variant={status?.configured ? 'lavender' : 'blush'}>
+              {isCheckingStatus
+                ? 'Checking…'
+                : status?.configured
+                  ? 'Connected'
+                  : 'Not configured'}
+            </Badge>
+          </div>
+
+          <p className="mt-2.5 text-xs leading-relaxed text-ink-secondary">
+            {isCheckingStatus
+              ? 'Checking the local AI backend status…'
+              : (status?.message ??
+                'AI backend status is currently unavailable.')}
+          </p>
+
+          {!isCheckingStatus && !status?.configured && (
+            <div className="mt-3 rounded-2xl border border-border-soft bg-canvas p-3 text-[11px] leading-relaxed text-ink-secondary">
+              <p className="font-semibold text-burgundy-700">
+                Setup needed (server-side only):
+              </p>
+              <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                <li>
+                  Copy <code className="font-mono">apps/api/.env.example</code>{' '}
+                  to <code className="font-mono">apps/api/.env</code>.
+                </li>
+                <li>
+                  Set <code className="font-mono">AI_PROVIDER</code> (
+                  <code className="font-mono">gemini</code> or{' '}
+                  <code className="font-mono">openai-compatible</code>) and{' '}
+                  <code className="font-mono">AI_API_KEY</code>.
+                </li>
+                <li>
+                  Run <code className="font-mono">npm --workspace=@period-tracker/api run dev</code>.
+                </li>
+              </ol>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void refreshStatus()}
+            disabled={isCheckingStatus}
+            className="mt-3 inline-flex min-h-[36px] items-center rounded-full border border-border-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+          >
+            Recheck status
+          </button>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-serif text-lg font-medium text-burgundy-700">
+            Data Sharing Permissions
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+            Sab permissions default OFF hain. Sirf wahi toggle ON karo jo is
+            message ke liye share karna chahti ho.
+          </p>
+
+          <div className="mt-4 space-y-2.5">
+            {permissionItems.map((item) => {
+              const checked = permissions[item.key]
+              return (
+                <label
+                  key={item.key}
+                  className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition ${
+                    checked
+                      ? 'border-sage-300 bg-sage-50/80'
+                      : 'border-border-soft bg-canvas/70 hover:border-border-strong'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => handleTogglePermission(item.key)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-border-strong accent-sage-700"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block text-xs font-semibold text-ink">
+                      {item.title}
+                    </span>
+                    <span className="block text-[11px] leading-relaxed text-ink-muted">
+                      {item.description}
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-dusty-200 bg-dusty-50/75 px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-secondary">
+            <strong className="font-semibold text-burgundy-700">
+              Next message shares:{' '}
+            </strong>
+            {sharedPreview.length > 0
+              ? sharedPreview.join(' · ')
+              : 'Nothing personal — general education only.'}
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-serif text-lg font-medium text-burgundy-700">
+            Local Chat History
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+            Chats sirf is browser mein plain text (<code className="font-mono">localStorage</code>) saved hain — period tracker data se alag key mein.
+          </p>
+
+          {isConfirmingClear ? (
+            <div
+              role="alertdialog"
+              aria-labelledby="clear-chat-confirm-title"
+              className="mt-3 space-y-2.5 rounded-2xl border border-dusty-300 bg-dusty-50 p-3.5"
+            >
+              <p
+                id="clear-chat-confirm-title"
+                className="text-xs font-semibold text-burgundy-700"
+              >
+                Clear {messages.length}{' '}
+                {messages.length === 1 ? 'chat message' : 'chat messages'}?
+              </p>
+              <p className="text-[11px] text-ink-secondary">
+                Tumhara period history, daily logs aur permission toggles safe
+                rahenge.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  ref={cancelClearRef}
+                  type="button"
+                  onClick={() => setIsConfirmingClear(false)}
+                  className="min-h-[36px] rounded-full border border-border-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary hover:bg-surface-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmClearChat}
+                  className="min-h-[36px] rounded-full bg-burgundy-700 px-3.5 text-xs font-semibold text-surface hover:bg-burgundy-800"
+                >
+                  Clear Chat
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={messages.length === 0}
+              onClick={() => setIsConfirmingClear(true)}
+              className="mt-3 inline-flex min-h-[38px] items-center rounded-full border border-dusty-200 bg-dusty-50 px-4 text-xs font-semibold text-burgundy-700 transition hover:bg-dusty-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Clear Chat History
+            </button>
+          )}
+        </Card>
+      </div>
+
+      {/* Right column: Companion Chat Thread */}
+      <div className="xl:col-span-8">
+        <Card className="flex min-h-[540px] flex-col p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-sage-200 bg-sage-50 text-sage-800">
+                <SparkleIcon className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-serif text-xl font-medium text-burgundy-700">
+                  AI Period Companion
+                </h2>
+                <p className="text-xs text-ink-muted">
+                  Friendly &amp; science-informed · Cycle education &amp;
+                  women&apos;s wellness
+                </p>
+              </div>
+            </div>
+            <Badge variant="lavender">Opt-in consent</Badge>
+          </div>
+
+          <WavyRule className="my-4 h-2.5 w-full opacity-75" />
+
+          {storageWarning && (
+            <div
+              role="alert"
+              className="mb-3 flex items-start gap-2 rounded-2xl border border-sage-300 bg-sage-50 px-3.5 py-2.5 text-xs text-sage-800"
+            >
+              <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-sage-700" />
+              <span>{storageWarning}</span>
+            </div>
+          )}
+
+          {/* Chat messages */}
+          <div
+            role="log"
+            aria-live="polite"
+            aria-label="AI Companion conversation"
+            className="flex-1 space-y-4 overflow-y-auto pr-1"
+          >
+            {messages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center">
+                <div className="flex h-22 w-26 items-center justify-center rounded-full border border-dashed border-sage-300 bg-dusty-50/60">
+                  <FloralCluster className="h-18 w-22" />
+                </div>
+                <p className="mt-4 font-serif text-lg font-medium text-burgundy-700">
+                  Ask anything about your cycle or wellness ♡
+                </p>
+                <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-secondary">
+                  Clear, science-backed answers in friendly language. No
+                  personal data is shared unless you turn on a permission toggle.
+                </p>
+
+                <div className="mt-5 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+                  {STARTER_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt.text}
+                      type="button"
+                      onClick={() => void submitText(prompt.text)}
+                      disabled={isSending}
+                      className="rounded-2xl border border-border-soft bg-canvas/85 p-3 text-left transition hover:border-sage-300 hover:bg-sage-50/70 disabled:opacity-50"
+                    >
+                      <span className="block text-[10px] font-semibold tracking-wider text-sage-800 uppercase">
+                        {prompt.category}
+                      </span>
+                      <span className="mt-1 block text-xs leading-snug text-ink">
+                        {prompt.text}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((message) => {
+                const isUser = message.role === 'user'
+                const contextPills = formatContextSummaryPills(
+                  message.usedContextSummary,
+                )
+                return (
+                  <div
+                    key={message.id}
+                    className={`flex flex-col gap-1.5 ${
+                      isUser ? 'items-end' : 'items-start'
+                    }`}
+                  >
+                    {message.safetyNotice && (
+                      <div
+                        role="alert"
+                        className="max-w-[92%] rounded-2xl border border-burgundy-700/40 bg-dusty-100/80 px-4 py-3 text-xs leading-relaxed text-burgundy-800"
+                      >
+                        <strong className="font-semibold">Safety note: </strong>
+                        {message.safetyNotice.message}
+                      </div>
+                    )}
+
+                    <div
+                      className={`max-w-[92%] rounded-[22px] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap sm:max-w-[82%] ${
+                        isUser
+                          ? 'bg-burgundy-700 text-surface'
+                          : 'border border-sage-200 bg-sage-50/70 text-ink'
+                      }`}
+                    >
+                      {message.content}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 px-1 text-[10px] text-ink-muted">
+                      <span>
+                        {MESSAGE_TIME_FORMATTER.format(
+                          new Date(message.createdAt),
+                        )}
+                      </span>
+                      {!isUser && contextPills.length > 0 && (
+                        <span>· Used: {contextPills.join(', ')}</span>
+                      )}
+                      {!isUser && contextPills.length === 0 && (
+                        <span>· No personal data shared</span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+
+            {isSending && (
+              <div className="flex items-start">
+                <div className="rounded-[22px] border border-sage-200 bg-sage-50/60 px-4 py-2.5 text-xs text-sage-800">
+                  Thinking…
+                </div>
+              </div>
+            )}
+
+            {requestError && (
+              <div className="space-y-2">
+                {requestError.safetyMessage && (
+                  <div
+                    role="alert"
+                    className="rounded-2xl border border-burgundy-700/40 bg-dusty-100/80 px-4 py-3 text-xs leading-relaxed text-burgundy-800"
+                  >
+                    <strong className="font-semibold">Safety note: </strong>
+                    {requestError.safetyMessage}
+                  </div>
+                )}
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-2xl border border-dusty-300 bg-dusty-50 px-4 py-3 text-xs leading-relaxed text-burgundy-700"
+                >
+                  <InfoIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{requestError.message}</span>
+                </div>
+              </div>
+            )}
+
+            <div ref={threadEndRef} />
+          </div>
+
+          {/* Composer */}
+          <form
+            onSubmit={handleFormSubmit}
+            className="mt-5 border-t border-border-soft pt-4"
+          >
+            <label htmlFor="companion-message-input" className="sr-only">
+              Message AI Period Companion
+            </label>
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+              <textarea
+                id="companion-message-input"
+                rows={2}
+                maxLength={2000}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={handleTextareaKeyDown}
+                placeholder="Ask about periods, cycle phases, cramps, sleep, nutrition…"
+                className="min-h-[52px] flex-1 resize-none rounded-2xl border border-border-strong bg-canvas px-4 py-3 text-sm text-ink transition focus:border-burgundy-700 focus:ring-2 focus:ring-dusty-200"
+              />
+              <button
+                type="submit"
+                disabled={isSending || draft.trim() === ''}
+                className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-burgundy-700 px-6 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0"
+              >
+                {isSending ? 'Sending…' : 'Send'}
+              </button>
+            </div>
+            <p className="mt-2.5 text-[11px] leading-relaxed text-ink-muted">
+              Educational &amp; wellness info only — not medical advice,
+              diagnosis, or contraception guidance. Never share secrets or
+              passwords here.
+            </p>
+          </form>
+        </Card>
+      </div>
+    </div>
+  )
+}

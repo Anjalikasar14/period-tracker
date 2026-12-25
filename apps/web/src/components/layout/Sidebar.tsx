@@ -12,6 +12,7 @@ import {
   MenuIcon,
   ProfileIcon,
   SettingsIcon,
+  SparkleIcon,
 } from '../ui/Icons'
 
 type SidebarProps = {
@@ -31,6 +32,8 @@ function NavIcon({ id, className }: { id: NavId; className?: string }) {
       return <HistoryIcon className={className} />
     case 'insights':
       return <InsightsIcon className={className} />
+    case 'companion':
+      return <SparkleIcon className={className} />
     case 'profile':
       return <ProfileIcon className={className} />
     case 'settings':

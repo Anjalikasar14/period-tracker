@@ -28,6 +28,7 @@ export type NavId =
   | 'dashboard'
   | 'history'
   | 'insights'
+  | 'companion'
   | 'profile'
   | 'settings'
 

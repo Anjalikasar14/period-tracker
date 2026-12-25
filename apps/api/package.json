@@ -1,0 +1,15 @@
+{
+  "name": "@period-tracker/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "dev": "tsc -p tsconfig.json && node --env-file-if-exists=.env --watch dist/server.js",
+    "test": "npm run build && node --test dist/__tests__/companionApi.test.js"
+  },
+  "dependencies": {
+    "@period-tracker/shared": "0.1.0"
+  }
+}

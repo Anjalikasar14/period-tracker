@@ -8,6 +8,7 @@ import {
 } from '@period-tracker/shared'
 import { useMemo, useState } from 'react'
 import { CalendarView } from './components/calendar/CalendarView'
+import { AICompanionView } from './components/companion/AICompanionView'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { InsightsView } from './components/insights/InsightsView'
@@ -908,6 +909,13 @@ function App() {
               onOpenLogPeriod={handleStartLogPeriod}
               onOpenCalendar={() => handleSelectNav('dashboard')}
               onOpenProfile={() => handleSelectNav('profile')}
+            />
+          ) : activeNav === 'companion' ? (
+            <AICompanionView
+              periodRecords={periodRecords}
+              cycleSummary={cycleSummary}
+              logsByDate={logsByDate}
+              cyclePreferences={cyclePreferences}
             />
           ) : activeNav === 'profile' ? (
             <MyProfileCard

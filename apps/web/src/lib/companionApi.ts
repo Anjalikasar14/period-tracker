@@ -1,0 +1,134 @@
+import {
+  MAX_CONTEXT_HISTORY_TURNS,
+  type CompanionChatResult,
+  type CompanionMessage,
+  type CompanionPermissions,
+  type CompanionPersonalContext,
+  type CompanionSafetyNotice,
+  type CompanionStatusResponse,
+  type CompanionUsedContextSummary,
+} from '../types/companion'
+
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL as string | undefined
+  if (!configured || configured.trim() === '') return ''
+  return configured.trim().replace(/\/+$/, '')
+}
+
+export async function fetchCompanionStatus(): Promise<CompanionStatusResponse> {
+  const baseUrl = resolveApiBaseUrl()
+  try {
+    const response = await fetch(`${baseUrl}/api/companion/status`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) {
+      return {
+        configured: false,
+        provider: 'unreachable',
+        model: null,
+        message: `Backend API responded with HTTP ${response.status}. Make sure apps/api is running.`,
+      }
+    }
+    return (await response.json()) as CompanionStatusResponse
+  } catch {
+    return {
+      configured: false,
+      provider: 'unreachable',
+      model: null,
+      message:
+        'AI backend server (apps/api) is not running or unreachable right now. Start it on port 3001 to connect.',
+    }
+  }
+}
+
+type SendMessageInput = {
+  message: string
+  history: readonly CompanionMessage[]
+  permissions: CompanionPermissions
+  context: CompanionPersonalContext
+}
+
+export async function sendCompanionMessage(
+  input: SendMessageInput,
+): Promise<CompanionChatResult> {
+  const baseUrl = resolveApiBaseUrl()
+  const compactHistory = input.history
+    .slice(-MAX_CONTEXT_HISTORY_TURNS)
+    .map((msg) => ({
+      role: msg.role,
+      content: msg.content,
+    }))
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/api/companion/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: input.message,
+        history: compactHistory,
+        permissions: input.permissions,
+        context: input.context,
+      }),
+    })
+  } catch {
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message:
+        'Could not reach the AI Companion backend (apps/api). Make sure the API server is running on port 3001.',
+    }
+  }
+
+  let payload: Record<string, unknown>
+  try {
+    payload = (await response.json()) as Record<string, unknown>
+  } catch {
+    return {
+      ok: false,
+      code: 'PROVIDER_ERROR',
+      message: `Unexpected unreadable response (HTTP ${response.status}) from the AI backend.`,
+    }
+  }
+
+  if (response.ok && typeof payload.reply === 'string') {
+    return {
+      ok: true,
+      reply: payload.reply,
+      safetyNotice:
+        (payload.safetyNotice as CompanionSafetyNotice | null | undefined) ??
+        null,
+      provider:
+        typeof payload.provider === 'string' ? payload.provider : 'unknown',
+      model: typeof payload.model === 'string' ? payload.model : null,
+      usedContextSummary: (payload.usedContextSummary as CompanionUsedContextSummary) ?? {
+        includedPeriodHistory: false,
+        includedDailyLogs: false,
+        includedProfile: false,
+      },
+      disclaimer:
+        typeof payload.disclaimer === 'string' ? payload.disclaimer : '',
+    }
+  }
+
+  const rawCode = typeof payload.code === 'string' ? payload.code : 'UNKNOWN'
+  const mappedCode =
+    rawCode === 'PROVIDER_NOT_CONFIGURED' ||
+    rawCode === 'RATE_LIMITED' ||
+    rawCode === 'VALIDATION_ERROR' ||
+    rawCode === 'PROVIDER_ERROR'
+      ? rawCode
+      : 'UNKNOWN'
+
+  return {
+    ok: false,
+    code: mappedCode,
+    message:
+      typeof payload.message === 'string'
+        ? payload.message
+        : `Request failed (HTTP ${response.status}).`,
+    safetyNotice:
+      (payload.safetyNotice as CompanionSafetyNotice | null | undefined) ?? null,
+  }
+}

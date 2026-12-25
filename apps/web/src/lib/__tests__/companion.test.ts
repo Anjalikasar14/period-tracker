@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict'
+import { beforeEach, describe, it } from 'node:test'
+import { calculateCycleSummary } from '@period-tracker/shared'
+import {
+  buildCompanionContext,
+  describeIncludedContext,
+} from '../companionContext.ts'
+import {
+  clearCompanionMessages,
+  createDefaultCompanionPermissions,
+  loadCompanionData,
+  saveCompanionData,
+} from '../companionStorage.ts'
+import {
+  COMPANION_STORAGE_KEY,
+  COMPANION_STORAGE_SCHEMA_VERSION,
+  MAX_COMPANION_MESSAGES,
+} from '../../types/companion.ts'
+import { createDefaultCyclePreferences } from '../storage.ts'
+
+function createMockLocalStorage() {
+  const store = new Map<string, string>()
+  let throwOnSet: unknown = null
+
+  return {
+    store,
+    setSetError(error: unknown) {
+      throwOnSet = error
+    },
+    storage: {
+      getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+      setItem: (key: string, value: string) => {
+        if (throwOnSet !== null) throw throwOnSet
+        store.set(key, value)
+      },
+      removeItem: (key: string) => {
+        store.delete(key)
+      },
+    },
+  }
+}
+
+let mock: ReturnType<typeof createMockLocalStorage>
+
+describe('AI Period Companion frontend modules', () => {
+  beforeEach(() => {
+    mock = createMockLocalStorage()
+    Object.defineProperty(globalThis, 'window', {
+      value: { localStorage: mock.storage },
+      configurable: true,
+      writable: true,
+    })
+  })
+
+  describe('consent-based context filtering', () => {
+    const periodRecords = [
+      { startDate: '2026-11-20', endDate: '2026-11-24' },
+      { startDate: '2026-12-18' },
+    ]
+    const cycleSummary = calculateCycleSummary(periodRecords, '2026-12-25')
+    const logsByDate = {
+      '2026-12-18': { flow: 'heavy' as const, mood: 'tired' as const, symptoms: ['cramps'] },
+      '2026-12-19': { flow: null, mood: null, symptoms: [] },
+    }
+    const cyclePreferences = {
+      ...createDefaultCyclePreferences(true),
+      displayName: 'Ananya',
+      height: { unit: 'cm' as const, cm: 162 },
+      weight: { unit: 'kg' as const, value: 55 },
+      usualCycleLengthDays: 28,
+    }
+
+    it('sends ZERO personal data when all permissions are OFF', () => {
+      const ctx = buildCompanionContext({
+        permissions: createDefaultCompanionPermissions(),
+        periodRecords,
+        cycleSummary,
+        logsByDate,
+        cyclePreferences,
+      })
+      assert.deepEqual(ctx, {})
+      assert.deepEqual(
+        describeIncludedContext(createDefaultCompanionPermissions(), 2, 1),
+        [],
+      )
+    })
+
+    it('includes ONLY explicitly granted categories and excludes empty daily logs', () => {
+      const ctx = buildCompanionContext({
+        permissions: {
+          allowPeriodHistory: false,
+          allowDailyLogs: true,
+          allowProfile: false,
+        },
+        periodRecords,
+        cycleSummary,
+        logsByDate,
+        cyclePreferences,
+      })
+      assert.equal(ctx.periodHistory, undefined)
+      assert.equal(ctx.profile, undefined)
+      assert.equal(ctx.dailyLogs?.length, 1)
+      assert.equal(ctx.dailyLogs?.[0].date, '2026-12-18')
+
+      const preview = describeIncludedContext(
+        {
+          allowPeriodHistory: false,
+          allowDailyLogs: true,
+          allowProfile: false,
+        },
+        2,
+        1,
+      )
+      assert.deepEqual(preview, ['Daily check-ins (1 of 1 logged days)'])
+    })
+
+    it('formats height/weight cleanly only when profile permission is ON', () => {
+      const ctx = buildCompanionContext({
+        permissions: {
+          allowPeriodHistory: false,
+          allowDailyLogs: false,
+          allowProfile: true,
+        },
+        periodRecords,
+        cycleSummary,
+        logsByDate,
+        cyclePreferences,
+      })
+      assert.equal(ctx.profile?.displayName, 'Ananya')
+      assert.equal(ctx.profile?.heightSummary, '162 cm')
+      assert.equal(ctx.profile?.weightSummary, '55 kg')
+      assert.equal(ctx.periodHistory, undefined)
+      assert.equal(ctx.dailyLogs, undefined)
+    })
+  })
+
+  describe('chat history persistence & isolation', () => {
+    it('defaults all opt-in permissions to false when empty', () => {
+      const loaded = loadCompanionData()
+      assert.equal(loaded.warning, null)
+      assert.deepEqual(loaded.data.permissions, {
+        allowPeriodHistory: false,
+        allowDailyLogs: false,
+        allowProfile: false,
+      })
+      assert.deepEqual(loaded.data.messages, [])
+    })
+
+    it('saves, caps message history, and isolates from period-tracker-data', () => {
+      mock.store.set('period-tracker-data', '{"schemaVersion":4}')
+      const manyMessages = Array.from(
+        { length: MAX_COMPANION_MESSAGES + 10 },
+        (_, index) => ({
+          id: `m-${index}`,
+          role: (index % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+          content: `Message ${index}`,
+          createdAt: '2026-12-25T10:00:00.000Z',
+        }),
+      )
+
+      const saved = saveCompanionData({
+        schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
+        permissions: {
+          allowPeriodHistory: true,
+          allowDailyLogs: false,
+          allowProfile: false,
+        },
+        messages: manyMessages,
+      })
+      assert.equal(saved.ok, true)
+
+      const loaded = loadCompanionData()
+      assert.equal(loaded.data.messages.length, MAX_COMPANION_MESSAGES)
+      assert.equal(loaded.data.messages[0].id, 'm-10')
+      assert.equal(loaded.data.permissions.allowPeriodHistory, true)
+
+      // Clear chat keeps permissions AND never touches period-tracker-data.
+      assert.equal(clearCompanionMessages(loaded.data.permissions).ok, true)
+      const afterClear = loadCompanionData()
+      assert.equal(afterClear.data.messages.length, 0)
+      assert.equal(afterClear.data.permissions.allowPeriodHistory, true)
+      assert.equal(mock.store.get('period-tracker-data'), '{"schemaVersion":4}')
+    })
+
+    it('resets safely on corrupted JSON or unsupported version', () => {
+      mock.store.set(COMPANION_STORAGE_KEY, '{bad-json')
+      const corrupted = loadCompanionData()
+      assert.ok(corrupted.warning !== null)
+      assert.deepEqual(corrupted.data.messages, [])
+
+      mock.store.set(
+        COMPANION_STORAGE_KEY,
+        JSON.stringify({ schemaVersion: 99, messages: [] }),
+      )
+      const unsupported = loadCompanionData()
+      assert.ok(unsupported.warning !== null)
+      assert.deepEqual(unsupported.data.messages, [])
+    })
+
+    it('classifies QuotaExceededError cleanly on save failure', () => {
+      mock.setSetError(new DOMException('full', 'QuotaExceededError'))
+      const res = saveCompanionData({
+        schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
+        permissions: createDefaultCompanionPermissions(),
+        messages: [],
+      })
+      assert.equal(res.ok, false)
+      if (!res.ok) assert.equal(res.error.kind, 'quota-exceeded')
+    })
+  })
+})
