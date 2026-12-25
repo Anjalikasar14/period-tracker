@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
+import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
 import {
   MAX_IMPORT_FILE_BYTES,
   buildExportPayload,
@@ -51,8 +52,18 @@ export function DataBackupCard({
   onImportData,
 }: DataBackupCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const cancelImportRef = useRef<HTMLButtonElement | null>(null)
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
   const [preview, setPreview] = useState<ImportPreviewDetails | null>(null)
+
+  useInlineConfirmFocus({
+    isOpen: preview !== null,
+    focusRef: cancelImportRef,
+    onCancel: () => {
+      setPreview(null)
+      setSelectedFileName(null)
+    },
+  })
   const [statusMessage, setStatusMessage] = useState<{
     kind: 'success' | 'error'
     text: string
@@ -349,6 +360,7 @@ export function DataBackupCard({
 
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             <button
+              ref={cancelImportRef}
               type="button"
               onClick={handleCancelImport}
               className="min-h-[42px] rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"

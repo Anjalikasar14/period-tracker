@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
 import { TRACKER_STORAGE_SCHEMA_VERSION } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
@@ -16,6 +17,13 @@ export function PrivacySettingsCard({
   onClearAllData,
 }: PrivacySettingsCardProps) {
   const [isConfirmingClear, setIsConfirmingClear] = useState(false)
+  const cancelClearRef = useRef<HTMLButtonElement | null>(null)
+
+  useInlineConfirmFocus({
+    isOpen: isConfirmingClear,
+    focusRef: cancelClearRef,
+    onCancel: () => setIsConfirmingClear(false),
+  })
   const [statusMessage, setStatusMessage] = useState<{
     kind: 'success' | 'error'
     text: string
@@ -169,6 +177,7 @@ export function PrivacySettingsCard({
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
+                ref={cancelClearRef}
                 type="button"
                 onClick={() => setIsConfirmingClear(false)}
                 className="min-h-[42px] rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"

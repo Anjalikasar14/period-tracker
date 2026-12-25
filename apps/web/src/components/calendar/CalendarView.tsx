@@ -4,8 +4,9 @@ import {
   isValidDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MOOD_OPTIONS, SYMPTOM_OPTIONS } from '../../data/mockData'
+import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
 import type {
   CalendarMonth,
   DailyLogEntry,
@@ -114,6 +115,13 @@ export function CalendarView({
 }: CalendarViewProps) {
   const [confirmingDeleteStart, setConfirmingDeleteStart] =
     useState<DateString | null>(null)
+  const cancelDeleteRef = useRef<HTMLButtonElement | null>(null)
+
+  useInlineConfirmFocus({
+    isOpen: confirmingDeleteStart !== null,
+    focusRef: cancelDeleteRef,
+    onCancel: () => setConfirmingDeleteStart(null),
+  })
 
   const selectedDateLabel = FULL_SELECTED_DATE_FORMATTER.format(
     new Date(parseDateToUtcMs(selectedDate)),
@@ -298,9 +306,10 @@ export function CalendarView({
                           </p>
                           <div className="flex items-center gap-1.5">
                             <button
+                              ref={cancelDeleteRef}
                               type="button"
                               onClick={() => setConfirmingDeleteStart(null)}
-                              className="min-h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-muted"
+                              className="min-h-[38px] rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-muted"
                             >
                               Cancel
                             </button>
@@ -309,7 +318,7 @@ export function CalendarView({
                               onClick={() =>
                                 handleConfirmDelete(period.startDate)
                               }
-                              className="min-h-[34px] rounded-lg bg-blush-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blush-700"
+                              className="min-h-[38px] rounded-lg bg-blush-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blush-700"
                             >
                               Confirm Delete
                             </button>

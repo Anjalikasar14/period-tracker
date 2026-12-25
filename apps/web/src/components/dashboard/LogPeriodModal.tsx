@@ -6,8 +6,9 @@ import {
   episodesOverlap,
   isValidDateString,
 } from '@period-tracker/shared'
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import type { DateString, PeriodLogEntry } from '../../types/tracker'
 import { WhiteBlossom } from '../ui/Botanicals'
 import { CheckIcon, CloseIcon, InfoIcon } from '../ui/Icons'
@@ -45,10 +46,14 @@ export function LogPeriodModal({
   const initialStartDate = editingRecord?.startDate ?? clampedDefaultDate
   const initialEndDate = editingRecord?.endDate ?? ''
 
+  const dialogRef = useRef<HTMLDivElement | null>(null)
   // Local modal state kept completely separate from SymptomLogger.
   const [startDate, setStartDate] = useState<DateString>(initialStartDate)
   const [endDate, setEndDate] = useState<string>(initialEndDate)
   const [validationError, setValidationError] = useState<string | null>(null)
+  const [validationField, setValidationField] = useState<
+    'startDate' | 'endDate' | null
+  >(null)
   const [closeCandidate, setCloseCandidate] =
     useState<CloseDateCandidate | null>(null)
   const [saveOutcome, setSaveOutcome] = useState<SaveOutcome>('none')
@@ -58,16 +63,11 @@ export function LogPeriodModal({
     extended: boolean
   } | null>(null)
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  useDialogFocus({
+    isOpen: true,
+    containerRef: dialogRef,
+    onClose,
+  })
 
   const liveDuration =
     isValidDateString(startDate) &&
@@ -78,12 +78,14 @@ export function LogPeriodModal({
 
   function clearFeedback() {
     setValidationError(null)
+    setValidationField(null)
     setCloseCandidate(null)
   }
 
   function buildValidatedEntry(): PeriodLogEntry | null {
     if (!isValidDateString(startDate)) {
       setValidationError('Please enter a valid start date in YYYY-MM-DD format.')
+      setValidationField('startDate')
       return null
     }
 
@@ -91,6 +93,7 @@ export function LogPeriodModal({
       setValidationError(
         `Future dates log nahi kar sakte. Please choose ${todayDate} or earlier.`,
       )
+      setValidationField('startDate')
       return null
     }
 
@@ -100,11 +103,13 @@ export function LogPeriodModal({
     if (trimmedEndDate !== '') {
       if (!isValidDateString(trimmedEndDate)) {
         setValidationError('Please enter a valid end date in YYYY-MM-DD format.')
+        setValidationField('endDate')
         return null
       }
 
       if (compareDateStrings(trimmedEndDate, startDate) < 0) {
         setValidationError('End date start date se pehle nahi ho sakti.')
+        setValidationField('endDate')
         return null
       }
 
@@ -112,6 +117,7 @@ export function LogPeriodModal({
         setValidationError(
           `End date future mein nahi ho sakti (${todayDate} ya pehle choose karo).`,
         )
+        setValidationField('endDate')
         return null
       }
 
@@ -141,6 +147,7 @@ export function LogPeriodModal({
       setValidationError(
         `${startDate} par ek period pehle se logged hai. Koi aur date choose karo ya usse edit karo.`,
       )
+      setValidationField('startDate')
       return null
     }
 
@@ -154,6 +161,7 @@ export function LogPeriodModal({
       setValidationError(
         `Ye dates existing period (${range}) ke saath overlap ho rahi hain. Us period ki end date edit karo.`,
       )
+      setValidationField('startDate')
       return null
     }
 
@@ -236,15 +244,18 @@ export function LogPeriodModal({
       aria-labelledby="log-period-modal-title"
     >
       {/* Dimmed backdrop */}
-      <button
-        type="button"
-        aria-label="Close modal"
+      <div
+        aria-hidden="true"
         onClick={onClose}
         className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
       />
 
       {/* Modal surface */}
-      <div className="relative z-10 max-h-[90svh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 max-h-[90svh] w-full max-w-md overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-5 shadow-modal sm:p-7"
+      >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-dusty-200 bg-dusty-50">
@@ -397,6 +408,7 @@ export function LogPeriodModal({
                 <input
                   id="period-start-date"
                   type="date"
+                  data-dialog-initial-focus
                   value={startDate}
                   max={todayDate}
                   onChange={(event) => {
@@ -404,7 +416,12 @@ export function LogPeriodModal({
                     clearFeedback()
                   }}
                   required
-                  aria-invalid={validationError !== null}
+                  aria-invalid={validationField === 'startDate'}
+                  aria-describedby={
+                    validationError && validationField === 'startDate'
+                      ? 'log-period-validation-error'
+                      : undefined
+                  }
                   className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                 />
               </div>
@@ -426,7 +443,13 @@ export function LogPeriodModal({
                     setEndDate(event.target.value)
                     clearFeedback()
                   }}
-                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                  aria-invalid={validationField === 'endDate'}
+                  aria-describedby={
+                    validationError && validationField === 'endDate'
+                      ? 'log-period-validation-error'
+                      : undefined
+                  }
+                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                 />
               </div>
             </div>
@@ -452,7 +475,8 @@ export function LogPeriodModal({
                     setEndDate('')
                     clearFeedback()
                   }}
-                  className="shrink-0 font-semibold text-blush-700 underline-offset-2 hover:underline"
+                  aria-label="Clear end date"
+                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 font-semibold text-blush-700 underline-offset-2 hover:underline"
                 >
                   Clear
                 </button>
@@ -483,6 +507,7 @@ export function LogPeriodModal({
 
             {validationError && (
               <p
+                id="log-period-validation-error"
                 role="alert"
                 className="rounded-2xl border border-blush-300 bg-blush-50 px-4 py-2.5 text-xs font-medium text-blush-700"
               >

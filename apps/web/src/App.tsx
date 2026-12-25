@@ -685,18 +685,34 @@ function App() {
     }
   }
 
+  const isAnyOverlayOpen =
+    isMobileMenuOpen || isCycleSetupOpen || isLogPeriodOpen
+
   return (
     <div className="min-h-svh bg-canvas text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-burgundy-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-surface focus:shadow-modal"
+      >
+        Skip to main content
+      </a>
+
       <Sidebar
         activeNav={activeNav}
         onSelectNav={setActiveNav}
         isMobileOpen={isMobileMenuOpen}
         onToggleMobile={() => setIsMobileMenuOpen((open) => !open)}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        inertWhenModalOpen={isCycleSetupOpen || isLogPeriodOpen}
       />
 
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        inert={isAnyOverlayOpen}
+        className="lg:pl-64"
+      >
+        <div className="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
           {activeNav === 'dashboard' ? (
             <DashboardHeader
               displayName={cyclePreferences.displayName}
@@ -751,7 +767,8 @@ function App() {
               <button
                 type="button"
                 onClick={() => setStorageWarning(null)}
-                className="text-xs font-semibold text-sage-800 underline-offset-4 hover:underline"
+                aria-label="Dismiss storage warning"
+                className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-sage-800 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
@@ -771,7 +788,8 @@ function App() {
               <button
                 type="button"
                 onClick={() => setStorageError(null)}
-                className="text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
+                aria-label="Dismiss storage error"
+                className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>
@@ -795,7 +813,8 @@ function App() {
               <button
                 type="button"
                 onClick={() => setSavedNotice(null)}
-                className="text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
+                aria-label="Dismiss saved notice"
+                className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-semibold text-blush-700 underline-offset-4 hover:underline"
               >
                 Dismiss
               </button>

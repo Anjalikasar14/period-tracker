@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useRef } from 'react'
 import { NAV_ITEMS } from '../../data/mockData'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import type { NavId } from '../../types/tracker'
 import { LeafSprig } from '../ui/Botanicals'
 import {
@@ -20,6 +21,7 @@ type SidebarProps = {
   isMobileOpen: boolean
   onToggleMobile: () => void
   onCloseMobile: () => void
+  inertWhenModalOpen?: boolean
 }
 
 function NavIcon({ id, className }: { id: NavId; className?: string }) {
@@ -135,7 +137,7 @@ function SidebarContent({
             onSelectNav('settings')
             onCloseMobile()
           }}
-          className="relative mt-3 min-h-[32px] text-xs font-semibold text-burgundy-700 underline-offset-4 hover:underline"
+          className="relative mt-2 inline-flex min-h-[36px] items-center text-xs font-semibold text-burgundy-700 underline-offset-4 hover:underline"
         >
           Data manage karo →
         </button>
@@ -150,24 +152,23 @@ export function Sidebar({
   isMobileOpen,
   onToggleMobile,
   onCloseMobile,
+  inertWhenModalOpen = false,
 }: SidebarProps) {
-  useEffect(() => {
-    if (!isMobileOpen) return
+  const mobileDrawerRef = useRef<HTMLElement | null>(null)
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onCloseMobile()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isMobileOpen, onCloseMobile])
+  useDialogFocus({
+    isOpen: isMobileOpen,
+    containerRef: mobileDrawerRef,
+    onClose: onCloseMobile,
+  })
 
   return (
     <>
       {/* Mobile sticky top bar */}
-      <header className="sticky top-0 z-30 grid grid-cols-[40px_1fr_40px] items-center border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header
+        inert={inertWhenModalOpen || isMobileOpen}
+        className="sticky top-0 z-30 grid grid-cols-[40px_1fr_40px] items-center border-b border-border-soft bg-surface/92 px-3 py-3 backdrop-blur-md sm:px-4 lg:hidden"
+      >
         <button
           type="button"
           onClick={onToggleMobile}
@@ -201,13 +202,19 @@ export function Sidebar({
       {/* Mobile slide-over drawer */}
       {isMobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            aria-label="Close navigation overlay"
+          <div
+            aria-hidden="true"
             onClick={onCloseMobile}
             className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-border-soft bg-surface shadow-modal">
+          <aside
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            tabIndex={-1}
+            className="relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto border-r border-border-soft bg-surface shadow-modal"
+          >
             <SidebarContent
               activeNav={activeNav}
               onSelectNav={onSelectNav}
@@ -219,7 +226,10 @@ export function Sidebar({
       )}
 
       {/* Desktop fixed sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border-soft lg:bg-surface/95">
+      <aside
+        inert={inertWhenModalOpen}
+        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border-soft lg:bg-surface/95"
+      >
         <SidebarContent
           activeNav={activeNav}
           onSelectNav={onSelectNav}

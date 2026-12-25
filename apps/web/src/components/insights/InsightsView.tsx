@@ -62,11 +62,11 @@ function getFlowBarClass(flow: FlowLevel): string {
     case 'medium':
       return 'bg-dusty-400'
     case 'light':
-      return 'bg-dusty-200'
+      return 'bg-dusty-200 ring-1 ring-inset ring-burgundy-700/75'
     case 'spotting':
-      return 'bg-sage-300'
+      return 'bg-sage-300 ring-1 ring-inset ring-sage-700'
     case 'none':
-      return 'bg-ink/40'
+      return 'bg-ink/55'
   }
 }
 
@@ -258,39 +258,43 @@ export function InsightsView({
 
           {insights.recentCycleTrend.length > 0 ? (
             <figure className="mt-6">
-              <div className="flex h-48 items-end gap-2.5 border-b border-border-soft px-1 pb-2 sm:gap-3">
-                {insights.recentCycleTrend.map((point) => {
-                  const heightPercent = Math.max(
-                    Math.round((point.lengthDays / maxCycleBarDays) * 100),
-                    14,
-                  )
-                  return (
-                    <div
-                      key={`${point.startDate}-${point.nextStartDate}`}
-                      className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                    >
-                      <span className="text-xs font-semibold tabular-nums text-ink">
-                        {point.lengthDays}d
+              <div className="overflow-x-auto pb-1">
+                <div className="min-w-[260px]">
+                  <div className="flex h-48 items-end gap-2.5 border-b border-border-soft px-1 pb-2 sm:gap-3">
+                    {insights.recentCycleTrend.map((point) => {
+                      const heightPercent = Math.max(
+                        Math.round((point.lengthDays / maxCycleBarDays) * 100),
+                        14,
+                      )
+                      return (
+                        <div
+                          key={`${point.startDate}-${point.nextStartDate}`}
+                          className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                        >
+                          <span className="text-xs font-semibold tabular-nums text-ink">
+                            {point.lengthDays}d
+                          </span>
+                          <div
+                            className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-burgundy-700 to-dusty-200 transition-all"
+                            style={{ height: `${heightPercent}%` }}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-2 flex gap-2 px-1 text-center sm:gap-3">
+                    {insights.recentCycleTrend.map((point) => (
+                      <span
+                        key={`label-${point.startDate}`}
+                        className="flex-1 text-[10px] font-medium whitespace-nowrap text-ink-muted sm:text-[11px]"
+                        title={`${point.startDate} → ${point.nextStartDate}`}
+                      >
+                        {formatShortDate(point.startDate)}
                       </span>
-                      <div
-                        className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-burgundy-700 to-dusty-200 transition-all"
-                        style={{ height: `${heightPercent}%` }}
-                        aria-hidden="true"
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-              <div className="mt-2 flex gap-2.5 px-1 text-center sm:gap-3">
-                {insights.recentCycleTrend.map((point) => (
-                  <span
-                    key={`label-${point.startDate}`}
-                    className="flex-1 truncate text-[10px] font-medium text-ink-muted"
-                    title={`${point.startDate} → ${point.nextStartDate}`}
-                  >
-                    {formatShortDate(point.startDate)}
-                  </span>
-                ))}
+                    ))}
+                  </div>
+                </div>
               </div>
 
               {insights.shortestCycleLength !== null &&
@@ -373,39 +377,45 @@ export function InsightsView({
 
           {insights.recentDurationTrend.length > 0 ? (
             <figure className="mt-6">
-              <div className="flex h-48 items-end gap-2.5 border-b border-border-soft px-1 pb-2 sm:gap-3">
-                {insights.recentDurationTrend.map((point) => {
-                  const heightPercent = Math.max(
-                    Math.round((point.durationDays / maxDurationBarDays) * 100),
-                    14,
-                  )
-                  return (
-                    <div
-                      key={`${point.startDate}-${point.endDate}`}
-                      className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                    >
-                      <span className="text-xs font-semibold tabular-nums text-ink">
-                        {point.durationDays}d
+              <div className="overflow-x-auto pb-1">
+                <div className="min-w-[260px]">
+                  <div className="flex h-48 items-end gap-2.5 border-b border-border-soft px-1 pb-2 sm:gap-3">
+                    {insights.recentDurationTrend.map((point) => {
+                      const heightPercent = Math.max(
+                        Math.round(
+                          (point.durationDays / maxDurationBarDays) * 100,
+                        ),
+                        14,
+                      )
+                      return (
+                        <div
+                          key={`${point.startDate}-${point.endDate}`}
+                          className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                        >
+                          <span className="text-xs font-semibold tabular-nums text-ink">
+                            {point.durationDays}d
+                          </span>
+                          <div
+                            className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-sage-700 to-sage-300 transition-all"
+                            style={{ height: `${heightPercent}%` }}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-2 flex gap-2 px-1 text-center sm:gap-3">
+                    {insights.recentDurationTrend.map((point) => (
+                      <span
+                        key={`dur-label-${point.startDate}`}
+                        className="flex-1 text-[10px] font-medium whitespace-nowrap text-ink-muted sm:text-[11px]"
+                        title={`${point.startDate} – ${point.endDate}`}
+                      >
+                        {formatShortDate(point.startDate)}
                       </span>
-                      <div
-                        className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-sage-700 to-sage-300 transition-all"
-                        style={{ height: `${heightPercent}%` }}
-                        aria-hidden="true"
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-              <div className="mt-2 flex gap-2.5 px-1 text-center sm:gap-3">
-                {insights.recentDurationTrend.map((point) => (
-                  <span
-                    key={`dur-label-${point.startDate}`}
-                    className="flex-1 truncate text-[10px] font-medium text-ink-muted"
-                    title={`${point.startDate} – ${point.endDate}`}
-                  >
-                    {formatShortDate(point.startDate)}
-                  </span>
-                ))}
+                    ))}
+                  </div>
+                </div>
               </div>
               <figcaption className="mt-4 border-t border-border-soft pt-3 text-xs text-ink-muted">
                 Inclusive calendar days from start date to end date. Ongoing
@@ -682,7 +692,7 @@ export function InsightsView({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="font-medium text-plum-700 underline-offset-2 hover:underline"
+            className="inline-flex min-h-[36px] items-center rounded-xl px-1 font-medium text-plum-700 underline-offset-2 hover:underline"
           >
             Update in My Profile
           </button>

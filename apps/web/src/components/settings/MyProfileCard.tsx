@@ -111,12 +111,21 @@ export function MyProfileCard({
   )
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<
+    | 'heightCm'
+    | 'heightFtIn'
+    | 'weight'
+    | 'periodDuration'
+    | 'cycleLength'
+    | null
+  >(null)
   const [saveOutcome, setSaveOutcome] = useState<
     'none' | 'persisted' | 'memory-only'
   >('none')
 
   function clearFeedback() {
     setErrorMessage(null)
+    setErrorField(null)
     setSaveOutcome('none')
   }
 
@@ -134,6 +143,7 @@ export function MyProfileCard({
       const parsedCm = parseOptionalFloat(heightCmInput, 50, 300)
       if (parsedCm === 'invalid') {
         setErrorMessage('Height (cm) 50 aur 300 ke beech honi chahiye, ya blank chhod do.')
+        setErrorField('heightCm')
         return
       }
       if (parsedCm !== null) {
@@ -158,6 +168,7 @@ export function MyProfileCard({
           setErrorMessage(
             'Height (ft/in) mein feet 2–9 aur inches 0–11.9 hone chahiye, ya blank chhod do.',
           )
+          setErrorField('heightFtIn')
           return
         }
         height = { unit: 'ft-in', feet: parsedFeet, inches: parsedInches }
@@ -170,6 +181,7 @@ export function MyProfileCard({
       setErrorMessage(
         `Weight (${weightUnit}) 1 aur 500 ke beech hona chahiye, ya blank chhod do.`,
       )
+      setErrorField('weight')
       return
     }
     if (parsedWeight !== null) {
@@ -181,6 +193,7 @@ export function MyProfileCard({
       setErrorMessage(
         'Usual period duration ek whole number (1 ya zyada) hona chahiye.',
       )
+      setErrorField('periodDuration')
       return
     }
 
@@ -189,6 +202,7 @@ export function MyProfileCard({
       setErrorMessage(
         'Usual cycle length ek whole number (1 ya zyada) hona chahiye.',
       )
+      setErrorField('cycleLength')
       return
     }
 
@@ -213,7 +227,7 @@ export function MyProfileCard({
         <LeafSprig className="mt-0.5 h-8 w-8 shrink-0" />
         <div>
           <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
-            My Profile
+            Personal &amp; Cycle Details
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
             Sab fields optional hain — jab chahe update ya blank kar sakti ho.
@@ -270,7 +284,7 @@ export function MyProfileCard({
                       clearFeedback()
                     }}
                     aria-pressed={heightUnit === unit}
-                    className={`rounded-full px-2.5 py-1 font-medium transition ${
+                    className={`min-h-[32px] rounded-full px-3 py-1 font-medium transition ${
                       heightUnit === unit
                         ? 'bg-sage-700 text-surface shadow-xs'
                         : 'text-ink-muted hover:text-ink'
@@ -296,7 +310,11 @@ export function MyProfileCard({
                   setHeightCmInput(event.target.value)
                   clearFeedback()
                 }}
-                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                aria-invalid={errorField === 'heightCm'}
+                aria-describedby={
+                  errorField === 'heightCm' ? 'profile-error' : undefined
+                }
+                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
               />
             ) : (
               <div className="mt-2 grid grid-cols-2 gap-2.5">
@@ -314,7 +332,11 @@ export function MyProfileCard({
                     setHeightFeetInput(event.target.value)
                     clearFeedback()
                   }}
-                  className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                  aria-invalid={errorField === 'heightFtIn'}
+                  aria-describedby={
+                    errorField === 'heightFtIn' ? 'profile-error' : undefined
+                  }
+                  className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                 />
                 <input
                   id="profile-height-in"
@@ -330,7 +352,11 @@ export function MyProfileCard({
                     setHeightInchesInput(event.target.value)
                     clearFeedback()
                   }}
-                  className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                  aria-invalid={errorField === 'heightFtIn'}
+                  aria-describedby={
+                    errorField === 'heightFtIn' ? 'profile-error' : undefined
+                  }
+                  className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                 />
               </div>
             )}
@@ -358,7 +384,7 @@ export function MyProfileCard({
                       clearFeedback()
                     }}
                     aria-pressed={weightUnit === unit}
-                    className={`rounded-full px-2.5 py-1 font-medium transition ${
+                    className={`min-h-[32px] rounded-full px-3 py-1 font-medium transition ${
                       weightUnit === unit
                         ? 'bg-sage-700 text-surface shadow-xs'
                         : 'text-ink-muted hover:text-ink'
@@ -383,7 +409,11 @@ export function MyProfileCard({
                 setWeightInput(event.target.value)
                 clearFeedback()
               }}
-              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+              aria-invalid={errorField === 'weight'}
+              aria-describedby={
+                errorField === 'weight' ? 'profile-error' : undefined
+              }
+              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
             />
           </div>
         </div>
@@ -414,7 +444,11 @@ export function MyProfileCard({
                 setCycleLengthInput(event.target.value)
                 clearFeedback()
               }}
-              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+              aria-invalid={errorField === 'cycleLength'}
+              aria-describedby={
+                errorField === 'cycleLength' ? 'profile-error' : undefined
+              }
+              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
             />
           </div>
 
@@ -437,7 +471,11 @@ export function MyProfileCard({
                 setDurationInput(event.target.value)
                 clearFeedback()
               }}
-              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+              aria-invalid={errorField === 'periodDuration'}
+              aria-describedby={
+                errorField === 'periodDuration' ? 'profile-error' : undefined
+              }
+              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
             />
           </div>
         </div>
@@ -498,6 +536,7 @@ export function MyProfileCard({
 
         {errorMessage && (
           <p
+            id="profile-error"
             role="alert"
             className="rounded-2xl border border-blush-300 bg-blush-50 px-4 py-2.5 text-xs font-medium text-blush-700"
           >

@@ -5,8 +5,8 @@
   --color-canvas: #fff9f7;
   --color-surface: #ffffff;
   --color-surface-muted: #fbf0ee;
-  --color-border-soft: #eddcd8;
-  --color-border-strong: #d9c1bc;
+  --color-border-soft: #e3cec9;
+  --color-border-strong: #9f7d76;
 
   /* Deep berry & muted berry-slate text palette (WCAG AA compliant) */
   --color-ink: #3c2226;
@@ -98,5 +98,16 @@
   :is(button, a, input, select, textarea):focus-visible {
     outline: 2px solid var(--color-burgundy-700);
     outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

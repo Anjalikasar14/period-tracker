@@ -120,13 +120,13 @@ export function CycleOverviewCard({
       : explanation
 
   return (
-    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/75 to-sage-50/55 p-6 sm:p-8">
+    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/75 to-sage-50/55 p-5 sm:p-8">
       {/* Hand-drawn curving sage & dusty-pink botanical flourish */}
       <BotanicalCorner className="pointer-events-none absolute -top-1 right-0 hidden h-28 w-36 opacity-85 sm:block" />
 
-      <div className="relative flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
+      <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
         {/* Left: Calm editorial SVG cycle ring */}
-        <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
+        <div className="flex min-w-0 flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
           <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
             {confidence === 'insufficient' ? (
               <div className="flex h-full w-full flex-col items-center justify-center rounded-full border-2 border-dashed border-sage-300 bg-dusty-50/65">
@@ -220,8 +220,8 @@ export function CycleOverviewCard({
           </div>
         </div>
 
-        {/* Right: Calm summary tiles */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:w-[390px] md:grid-cols-1 lg:w-[420px] lg:grid-cols-3">
+        {/* Right: Calm summary tiles — stacks cleanly below xl to prevent tablet/laptop squeeze */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:w-[420px] xl:shrink-0">
           <div className="rounded-2xl border border-border-soft bg-surface/95 p-4">
             <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
               {cycleLengthTileTitle}
@@ -264,7 +264,8 @@ export function CycleOverviewCard({
             <button
               type="button"
               onClick={onHideOvulationEstimates}
-              className="text-[11px] font-medium text-plum-700 underline-offset-2 hover:underline"
+              aria-label="Hide estimated ovulation and fertile window"
+              className="inline-flex min-h-[36px] shrink-0 items-center rounded-xl px-2 text-xs font-medium text-plum-700 underline-offset-2 hover:underline"
             >
               Hide
             </button>

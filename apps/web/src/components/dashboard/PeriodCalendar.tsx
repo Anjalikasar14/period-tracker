@@ -3,6 +3,8 @@ import {
   formatUtcMsToDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
+import { useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { WEEKDAY_LABELS } from '../../data/mockData'
 import type {
   CalendarDayStatus,
@@ -170,8 +172,65 @@ export function PeriodCalendar({
     visibleMonth.year === todayParsed.getUTCFullYear() &&
     visibleMonth.monthIndex === todayParsed.getUTCMonth()
 
+  const dayButtonRefs = useRef<Map<DateString, HTMLButtonElement>>(new Map())
+  const [rovingFocusDate, setRovingFocusDate] = useState<DateString | null>(
+    null,
+  )
+
+  const hasDateInMonth = (candidate: DateString | null) =>
+    candidate !== null && dates.some((item) => item.dateString === candidate)
+
+  // Roving tabindex target: keeps a single Tab stop inside the month grid.
+  const activeTabStopDate: DateString = hasDateInMonth(rovingFocusDate)
+    ? rovingFocusDate!
+    : hasDateInMonth(selectedDate)
+      ? selectedDate
+      : hasDateInMonth(todayDate)
+        ? todayDate
+        : (dates[0]?.dateString ?? todayDate)
+
+  function handleDayKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let targetIndex: number
+    const col = (firstWeekdayOffset + index) % 7
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        targetIndex = index - 1
+        break
+      case 'ArrowRight':
+        targetIndex = index + 1
+        break
+      case 'ArrowUp':
+        targetIndex = index - 7
+        break
+      case 'ArrowDown':
+        targetIndex = index + 7
+        break
+      case 'Home':
+        targetIndex = Math.max(0, index - col)
+        break
+      case 'End':
+        targetIndex = Math.min(dates.length - 1, index + (6 - col))
+        break
+      default:
+        return
+    }
+
+    event.preventDefault()
+
+    const clamped = Math.max(0, Math.min(dates.length - 1, targetIndex))
+    const targetDate = dates[clamped]?.dateString
+    if (!targetDate) return
+
+    setRovingFocusDate(targetDate)
+    dayButtonRefs.current.get(targetDate)?.focus()
+  }
+
   return (
-    <Card className="p-5 sm:p-6">
+    <Card className="p-3.5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <DaisySprig className="hidden h-10 w-10 shrink-0 sm:block" />
@@ -253,7 +312,11 @@ export function PeriodCalendar({
       </div>
 
       {/* Weekday headers */}
-      <div className="mt-6 grid grid-cols-7 gap-1.5 text-center sm:gap-2">
+      <div
+        role="group"
+        aria-label={`${label} calendar dates. Use arrow keys to move between days.`}
+        className="mt-5 grid grid-cols-7 gap-1 text-center sm:mt-6 sm:gap-2"
+      >
         {WEEKDAY_LABELS.map((weekday) => (
           <div
             key={weekday}
@@ -271,7 +334,7 @@ export function PeriodCalendar({
         ))}
 
         {/* Calendar day buttons keyed by canonical YYYY-MM-DD */}
-        {dates.map(({ dateString, dayNumber }) => {
+        {dates.map(({ dateString, dayNumber }, index) => {
           const status = getDayStatus(
             dateString,
             periodDates,
@@ -365,12 +428,26 @@ export function PeriodCalendar({
           return (
             <button
               key={dateString}
+              ref={(element) => {
+                if (element) {
+                  dayButtonRefs.current.set(dateString, element)
+                } else {
+                  dayButtonRefs.current.delete(dateString)
+                }
+              }}
               type="button"
-              onClick={() => onSelectDate(dateString)}
+              tabIndex={dateString === activeTabStopDate ? 0 : -1}
+              onClick={() => {
+                setRovingFocusDate(dateString)
+                onSelectDate(dateString)
+              }}
+              onFocus={() => setRovingFocusDate(dateString)}
+              onKeyDown={(event) => handleDayKeyDown(event, index)}
+              aria-current={isToday ? 'date' : undefined}
               aria-pressed={isSelected}
               aria-label={ariaParts.join(', ')}
               title={titleParts.length > 0 ? titleParts.join(' · ') : undefined}
-              className={`relative flex aspect-square min-h-[42px] flex-col items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
+              className={`relative flex aspect-square min-h-[40px] flex-col items-center justify-center rounded-xl text-xs tabular-nums transition sm:min-h-[44px] sm:rounded-2xl sm:text-sm ${cellClasses}`}
             >
               {/* Top-left diamond marker for logged mood/symptoms */}
               {hasMoodOrSymptoms && (

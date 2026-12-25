@@ -3,8 +3,9 @@ import {
   compareDateStrings,
   isValidDateString,
 } from '@period-tracker/shared'
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { MAX_DISPLAY_NAME_LENGTH } from '../../lib/storage'
 import type {
   CyclePreferences,
@@ -132,18 +133,28 @@ export function CycleSetupModal({
   const [regularity, setRegularity] = useState<CycleRegularity | null>(
     initialPreferences.regularity,
   )
+  const dialogRef = useRef<HTMLDivElement | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<
+    | 'heightCm'
+    | 'heightFtIn'
+    | 'weight'
+    | 'lastPeriodStart'
+    | 'periodDuration'
+    | 'cycleLength'
+    | null
+  >(null)
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
+  useDialogFocus({
+    isOpen: true,
+    containerRef: dialogRef,
+    onClose,
+  })
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  function clearError() {
+    setErrorMessage(null)
+    setErrorField(null)
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -161,6 +172,7 @@ export function CycleSetupModal({
         setErrorMessage(
           'Height (cm) 50 aur 300 ke beech honi chahiye, ya blank chhod do.',
         )
+        setErrorField('heightCm')
         return
       }
       if (parsedCm !== null) {
@@ -185,6 +197,7 @@ export function CycleSetupModal({
           setErrorMessage(
             'Height (ft/in) mein feet 2–9 aur inches 0–11.9 hone chahiye, ya blank chhod do.',
           )
+          setErrorField('heightFtIn')
           return
         }
         height = { unit: 'ft-in', feet: parsedFeet, inches: parsedInches }
@@ -197,6 +210,7 @@ export function CycleSetupModal({
       setErrorMessage(
         `Weight (${weightUnit}) 1 aur 500 ke beech hona chahiye, ya blank chhod do.`,
       )
+      setErrorField('weight')
       return
     }
     if (parsedWeight !== null) {
@@ -207,12 +221,14 @@ export function CycleSetupModal({
     if (!hasExistingRecords && lastPeriodStart.trim() !== '') {
       if (!isValidDateString(lastPeriodStart)) {
         setErrorMessage('Please enter a valid last period start date.')
+        setErrorField('lastPeriodStart')
         return
       }
       if (compareDateStrings(lastPeriodStart, todayDate) > 0) {
         setErrorMessage(
           `Last period start date future mein nahi ho sakti (on or before ${todayDate}).`,
         )
+        setErrorField('lastPeriodStart')
         return
       }
       validatedStartDate = lastPeriodStart
@@ -223,6 +239,7 @@ export function CycleSetupModal({
       setErrorMessage(
         'Usual period duration ek whole number (1 ya zyada) hona chahiye, ya blank chhod do.',
       )
+      setErrorField('periodDuration')
       return
     }
 
@@ -231,6 +248,7 @@ export function CycleSetupModal({
       setErrorMessage(
         'Usual cycle length ek whole number (1 ya zyada) hona chahiye, ya blank chhod do.',
       )
+      setErrorField('cycleLength')
       return
     }
 
@@ -259,14 +277,17 @@ export function CycleSetupModal({
       aria-modal="true"
       aria-labelledby="cycle-setup-modal-title"
     >
-      <button
-        type="button"
-        aria-label="Close setup modal"
+      <div
+        aria-hidden="true"
         onClick={onClose}
         className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
       />
 
-      <div className="relative z-10 max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-6 shadow-modal sm:p-7">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 max-h-[90svh] w-full max-w-lg overflow-y-auto rounded-[28px] border border-border-soft bg-surface p-5 shadow-modal sm:p-7"
+      >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-sage-200 bg-sage-50">
@@ -313,12 +334,13 @@ export function CycleSetupModal({
             <input
               id="setup-display-name"
               type="text"
+              data-dialog-initial-focus
               maxLength={MAX_DISPLAY_NAME_LENGTH}
               placeholder="e.g., Ananya, Sam, or leave blank"
               value={displayNameInput}
               onChange={(event) => {
                 setDisplayNameInput(event.target.value)
-                setErrorMessage(null)
+                clearError()
               }}
               className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
             />
@@ -347,12 +369,12 @@ export function CycleSetupModal({
                       type="button"
                       onClick={() => {
                         setHeightUnit(unit)
-                        setErrorMessage(null)
+                        clearError()
                       }}
                       aria-pressed={heightUnit === unit}
-                      className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                      className={`min-h-[32px] rounded-full px-3 py-1 font-medium transition ${
                         heightUnit === unit
-                          ? 'bg-surface text-ink shadow-xs'
+                          ? 'bg-sage-700 text-surface shadow-xs'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -373,9 +395,13 @@ export function CycleSetupModal({
                   value={heightCmInput}
                   onChange={(event) => {
                     setHeightCmInput(event.target.value)
-                    setErrorMessage(null)
+                    clearError()
                   }}
-                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                  aria-invalid={errorField === 'heightCm'}
+                  aria-describedby={
+                    errorField === 'heightCm' ? 'cycle-setup-error' : undefined
+                  }
+                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                 />
               ) : (
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -391,9 +417,15 @@ export function CycleSetupModal({
                     value={heightFeetInput}
                     onChange={(event) => {
                       setHeightFeetInput(event.target.value)
-                      setErrorMessage(null)
+                      clearError()
                     }}
-                    className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                    aria-invalid={errorField === 'heightFtIn'}
+                    aria-describedby={
+                      errorField === 'heightFtIn'
+                        ? 'cycle-setup-error'
+                        : undefined
+                    }
+                    className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                   />
                   <input
                     id="setup-height-in"
@@ -407,9 +439,15 @@ export function CycleSetupModal({
                     value={heightInchesInput}
                     onChange={(event) => {
                       setHeightInchesInput(event.target.value)
-                      setErrorMessage(null)
+                      clearError()
                     }}
-                    className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                    aria-invalid={errorField === 'heightFtIn'}
+                    aria-describedby={
+                      errorField === 'heightFtIn'
+                        ? 'cycle-setup-error'
+                        : undefined
+                    }
+                    className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
                   />
                 </div>
               )}
@@ -434,12 +472,12 @@ export function CycleSetupModal({
                       type="button"
                       onClick={() => {
                         setWeightUnit(unit)
-                        setErrorMessage(null)
+                        clearError()
                       }}
                       aria-pressed={weightUnit === unit}
-                      className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                      className={`min-h-[32px] rounded-full px-3 py-1 font-medium transition ${
                         weightUnit === unit
-                          ? 'bg-surface text-ink shadow-xs'
+                          ? 'bg-sage-700 text-surface shadow-xs'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -459,9 +497,13 @@ export function CycleSetupModal({
                 value={weightInput}
                 onChange={(event) => {
                   setWeightInput(event.target.value)
-                  setErrorMessage(null)
+                  clearError()
                 }}
-                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                aria-invalid={errorField === 'weight'}
+                aria-describedby={
+                  errorField === 'weight' ? 'cycle-setup-error' : undefined
+                }
+                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
               />
             </div>
           </div>
@@ -490,9 +532,15 @@ export function CycleSetupModal({
                 max={todayDate}
                 onChange={(event) => {
                   setLastPeriodStart(event.target.value)
-                  setErrorMessage(null)
+                  clearError()
                 }}
-                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                aria-invalid={errorField === 'lastPeriodStart'}
+                aria-describedby={
+                  errorField === 'lastPeriodStart'
+                    ? 'cycle-setup-error'
+                    : undefined
+                }
+                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
               />
             </div>
           )}
@@ -519,9 +567,15 @@ export function CycleSetupModal({
               value={periodDurationInput}
               onChange={(event) => {
                 setPeriodDurationInput(event.target.value)
-                setErrorMessage(null)
+                clearError()
               }}
-              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+              aria-invalid={errorField === 'periodDuration'}
+              aria-describedby={
+                errorField === 'periodDuration'
+                  ? 'cycle-setup-error'
+                  : undefined
+              }
+              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
             />
           </div>
 
@@ -547,9 +601,13 @@ export function CycleSetupModal({
               value={cycleLengthInput}
               onChange={(event) => {
                 setCycleLengthInput(event.target.value)
-                setErrorMessage(null)
+                clearError()
               }}
-              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+              aria-invalid={errorField === 'cycleLength'}
+              aria-describedby={
+                errorField === 'cycleLength' ? 'cycle-setup-error' : undefined
+              }
+              className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200 aria-[invalid=true]:border-blush-600"
             />
           </div>
 
@@ -591,6 +649,7 @@ export function CycleSetupModal({
 
           {errorMessage && (
             <p
+              id="cycle-setup-error"
               role="alert"
               className="rounded-2xl border border-blush-300 bg-blush-50 px-4 py-2.5 text-xs font-medium text-blush-700"
             >

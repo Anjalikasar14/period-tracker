@@ -6,7 +6,8 @@ import {
   isValidDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
 import type {
   CloseStartGroup,
   CycleSummary,
@@ -132,6 +133,13 @@ export function CycleHistoryView({
   const [confirmingDeleteDate, setConfirmingDeleteDate] =
     useState<DateString | null>(null)
   const [dismissedGroupKeys, setDismissedGroupKeys] = useState<string[]>([])
+  const cancelDeleteRef = useRef<HTMLButtonElement | null>(null)
+
+  useInlineConfirmFocus({
+    isOpen: confirmingDeleteDate !== null,
+    focusRef: cancelDeleteRef,
+    onCancel: () => setConfirmingDeleteDate(null),
+  })
 
   const sortedRecords = useMemo(
     () =>
@@ -295,7 +303,7 @@ export function CycleHistoryView({
             <LeafSprig className="mt-0.5 h-8 w-8 shrink-0" />
             <div>
               <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
-                Cycle History
+                Logged Periods
               </h2>
               <p className="mt-1 text-sm text-ink-muted">
                 Newest first · Cycle length sirf alag-alag period start dates ke
@@ -451,6 +459,7 @@ export function CycleHistoryView({
                     </p>
                     <div className="flex shrink-0 items-center gap-2">
                       <button
+                        ref={cancelDeleteRef}
                         type="button"
                         onClick={() => setConfirmingDeleteDate(null)}
                         className="min-h-[38px] rounded-xl border border-border-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
