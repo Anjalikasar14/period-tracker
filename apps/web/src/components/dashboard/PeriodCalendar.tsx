@@ -31,6 +31,7 @@ type PeriodCalendarProps = {
   onPrevMonth: () => void
   onNextMonth: () => void
   onGoToToday: () => void
+  onViewFullCalendar?: () => void
 }
 
 const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -156,6 +157,7 @@ export function PeriodCalendar({
   onPrevMonth,
   onNextMonth,
   onGoToToday,
+  onViewFullCalendar,
 }: PeriodCalendarProps) {
   const { label, firstWeekdayOffset, dates } = buildMonthDates(visibleMonth)
   const leadingBlanks = Array.from({ length: firstWeekdayOffset })
@@ -461,6 +463,19 @@ export function PeriodCalendar({
           </div>
         )}
       </div>
+
+      {onViewFullCalendar && (
+        <div className="mt-4 flex justify-end border-t border-border-soft pt-3.5">
+          <button
+            type="button"
+            onClick={onViewFullCalendar}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50 px-4 py-1.5 text-xs font-semibold text-sage-800 transition hover:bg-sage-100"
+          >
+            <span>View full calendar</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      )}
     </Card>
   )
 }

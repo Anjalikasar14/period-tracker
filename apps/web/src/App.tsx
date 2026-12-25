@@ -276,7 +276,9 @@ function App() {
   )
 
   const activeNavLabel =
-    NAV_ITEMS.find((item) => item.id === activeNav)?.label ?? 'Dashboard'
+    activeNav === 'calendar'
+      ? 'Calendar'
+      : (NAV_ITEMS.find((item) => item.id === activeNav)?.label ?? 'Dashboard')
 
   const currentDailyLog = logsByDate[selectedDate] ?? EMPTY_DAILY_LOG
 
@@ -722,6 +724,17 @@ function App() {
                   <span>Log Period</span>
                 </button>
               )}
+
+              {activeNav === 'calendar' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('dashboard')}
+                  className="inline-flex min-h-[40px] w-fit items-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink sm:shrink-0"
+                >
+                  <span aria-hidden="true">←</span>
+                  <span>Back to Dashboard</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -848,6 +861,7 @@ function App() {
                       setVisibleMonth((month) => shiftMonth(month, 1))
                     }
                     onGoToToday={handleGoToToday}
+                    onViewFullCalendar={() => setActiveNav('calendar')}
                   />
                 </div>
 

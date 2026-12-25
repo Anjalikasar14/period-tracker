@@ -10,7 +10,6 @@ import type {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'calendar', label: 'Calendar' },
   { id: 'history', label: 'Cycle History' },
   { id: 'insights', label: 'Insights' },
   { id: 'profile', label: 'My Profile' },
