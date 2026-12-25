@@ -409,32 +409,22 @@ export function CycleHistoryView({
 
                   {!isConfirmingDelete && (
                     <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-                      {!record.endDate && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmingDeleteDate(null)
-                            onEditRecord(record)
-                          }}
-                          className="min-h-[38px] rounded-xl border border-lavender-300 bg-lavender-50 px-3.5 py-2 text-xs font-medium text-plum-700 transition hover:bg-lavender-100"
-                        >
-                          Add End Date
-                        </button>
-                      )}
                       <button
                         type="button"
                         onClick={() => {
                           setConfirmingDeleteDate(null)
                           onEditRecord(record)
                         }}
-                        className="min-h-[38px] rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:border-lavender-300 hover:bg-lavender-50 hover:text-plum-700"
+                        aria-label={`Edit period starting ${record.startDate}`}
+                        className="min-h-[38px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
                       >
-                        Edit
+                        Edit Period
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmingDeleteDate(record.startDate)}
-                        className="min-h-[38px] rounded-xl border border-blush-200 bg-blush-50 px-3.5 py-2 text-xs font-medium text-blush-700 transition hover:bg-blush-100"
+                        aria-label={`Delete period starting ${record.startDate}`}
+                        className="min-h-[38px] rounded-full border border-dusty-200 bg-dusty-50 px-4 py-2 text-xs font-medium text-burgundy-700 transition hover:bg-dusty-100"
                       >
                         Delete
                       </button>

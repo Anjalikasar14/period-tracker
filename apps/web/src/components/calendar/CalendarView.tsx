@@ -262,20 +262,22 @@ export function CalendarView({
                         </div>
 
                         {!isConfirming && (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => onEditPeriod(period)}
-                              className="min-h-[34px] rounded-xl border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition hover:border-lavender-300 hover:bg-lavender-50 hover:text-plum-700"
+                              aria-label={`Edit period starting ${period.startDate}`}
+                              className="min-h-[38px] rounded-full border border-border-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-secondary transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
                             >
-                              {period.endDate ? 'Edit' : 'Add End Date'}
+                              Edit Period
                             </button>
                             <button
                               type="button"
                               onClick={() =>
                                 setConfirmingDeleteStart(period.startDate)
                               }
-                              className="min-h-[34px] rounded-xl border border-blush-200 bg-surface px-3 py-1.5 text-xs font-medium text-blush-700 transition hover:bg-blush-100"
+                              aria-label={`Delete period starting ${period.startDate}`}
+                              className="min-h-[38px] rounded-full border border-dusty-200 bg-surface px-3.5 py-1.5 text-xs font-medium text-burgundy-700 transition hover:bg-dusty-100"
                             >
                               Delete
                             </button>

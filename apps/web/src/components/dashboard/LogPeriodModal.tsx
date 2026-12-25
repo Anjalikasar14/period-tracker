@@ -555,12 +555,25 @@ export function LogPeriodModal({
             <div className="flex items-start gap-2.5 rounded-2xl border border-lavender-200 bg-lavender-50/75 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
               <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
               <p>
-                Flow roz change hota hai — daily flow (No bleeding, Spotting,
-                Light, Medium, Heavy) aap{' '}
-                <strong className="font-semibold text-ink">
-                  Daily Check-in
-                </strong>{' '}
-                mein har date ke liye alag se log kar sakti ho.
+                {isEditing ? (
+                  <>
+                    Period dates edit karne se tumhare{' '}
+                    <strong className="font-semibold text-ink">
+                      daily flow, mood aur symptoms
+                    </strong>{' '}
+                    apni original dates par safe rahenge — woh move ya delete
+                    nahi hote.
+                  </>
+                ) : (
+                  <>
+                    Flow roz change hota hai — daily flow (No bleeding,
+                    Spotting, Light, Medium, Heavy) aap{' '}
+                    <strong className="font-semibold text-ink">
+                      Daily Check-in
+                    </strong>{' '}
+                    mein har date ke liye alag se log kar sakti ho.
+                  </>
+                )}
               </p>
             </div>
 
