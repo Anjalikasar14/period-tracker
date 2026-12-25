@@ -9,12 +9,17 @@ import {
   calculatePeriodDuration,
   episodesOverlap,
   estimateNextPeriod,
+  estimateOvulation,
   findCloseStartGroups,
   normalizePeriodRecords,
   validateFallbackCycleLength,
 } from '../cycleEngine.js'
 import { addDays } from '../dateUtils.js'
-import { CYCLE_PREDICTION_DISCLAIMER, type PeriodRecord } from '../types.js'
+import {
+  CYCLE_PREDICTION_DISCLAIMER,
+  OVULATION_ESTIMATE_DISCLAIMER,
+  type PeriodRecord,
+} from '../types.js'
 
 describe('cycleEngine', () => {
   describe('validateFallbackCycleLength', () => {
@@ -382,6 +387,75 @@ describe('cycleEngine', () => {
       assert.deepEqual(summary.issues.duplicateStartDates, ['2026-11-26'])
       assert.equal(summary.issues.invalidRecords.length, 1)
       assert.equal(summary.disclaimer, CYCLE_PREDICTION_DISCLAIMER)
+      assert.equal(summary.ovulationEstimate.estimatedOvulationDate, '2026-12-10')
+      assert.equal(summary.ovulationEstimate.fertileWindowStartDate, '2026-12-05')
+      assert.equal(summary.ovulationEstimate.fertileWindowEndDate, '2026-12-10')
+      assert.equal(
+        summary.ovulationEstimate.disclaimer,
+        OVULATION_ESTIMATE_DISCLAIMER,
+      )
+    })
+  })
+
+  describe('estimateOvulation', () => {
+    it('returns null dates and insufficient confidence when 0 periods exist', () => {
+      const next = estimateNextPeriod([], [])
+      const ov = estimateOvulation(next)
+
+      assert.equal(ov.confidence, 'insufficient')
+      assert.equal(ov.estimatedOvulationDate, null)
+      assert.equal(ov.fertileWindowStartDate, null)
+      assert.equal(ov.fertileWindowEndDate, null)
+      assert.equal(ov.disclaimer, OVULATION_ESTIMATE_DISCLAIMER)
+    })
+
+    it('clearly labels default and preference fallbacks as low-confidence estimates', () => {
+      const defNext = estimateNextPeriod([{ startDate: '2026-12-01' }], [])
+      const defOv = estimateOvulation(defNext)
+      assert.equal(defOv.fallbackSource, 'default')
+      assert.equal(defOv.confidence, 'low')
+      assert.equal(defOv.estimatedOvulationDate, '2026-12-15')
+      assert.equal(defOv.fertileWindowStartDate, '2026-12-10')
+      assert.equal(defOv.fertileWindowEndDate, '2026-12-15')
+      assert.match(defOv.explanation, /not confirmed/i)
+
+      const prefNext = estimateNextPeriod([{ startDate: '2026-12-01' }], [], {
+        fallbackCycleLength: 32,
+        fallbackSource: 'preference',
+      })
+      const prefOv = estimateOvulation(prefNext)
+      assert.equal(prefOv.fallbackSource, 'preference')
+      assert.equal(prefOv.estimatedOvulationDate, '2026-12-19')
+      assert.match(prefOv.explanation, /preference/i)
+    })
+
+    it('returns null when estimated cycle length is shorter than 15 days', () => {
+      const next = estimateNextPeriod([{ startDate: '2026-12-01' }], [], {
+        fallbackCycleLength: 14,
+        fallbackSource: 'preference',
+      })
+      const ov = estimateOvulation(next)
+      assert.equal(ov.estimatedOvulationDate, null)
+      assert.equal(ov.confidence, 'low')
+    })
+
+    it('states historical consistency is not proof of ovulation for 6+ consistent cycles', () => {
+      const regular6: PeriodRecord[] = [
+        { startDate: '2026-06-01' },
+        { startDate: '2026-06-29' },
+        { startDate: '2026-07-27' },
+        { startDate: '2026-08-24' },
+        { startDate: '2026-09-21' },
+        { startDate: '2026-10-19' },
+        { startDate: '2026-11-16' },
+      ]
+      const cycles = calculateCycleIntervals(regular6)
+      const next = estimateNextPeriod(regular6, cycles)
+      const ov = estimateOvulation(next)
+
+      assert.equal(ov.confidence, 'high')
+      assert.match(ov.explanation, /not proof of ovulation/i)
+      assert.equal(ov.disclaimer, OVULATION_ESTIMATE_DISCLAIMER)
     })
   })
 })

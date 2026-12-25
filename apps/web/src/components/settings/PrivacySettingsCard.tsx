@@ -1,9 +1,5 @@
 import { useState } from 'react'
-import {
-  TRACKER_STORAGE_SCHEMA_VERSION,
-  type CyclePreferences,
-  type CycleRegularity,
-} from '../../types/tracker'
+import { TRACKER_STORAGE_SCHEMA_VERSION } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
@@ -11,23 +7,12 @@ import { CheckIcon, InfoIcon } from '../ui/Icons'
 type PrivacySettingsCardProps = {
   periodCount: number
   symptomLogCount: number
-  cyclePreferences: CyclePreferences
-  onOpenCycleSetup: () => void
   onClearAllData: () => { ok: true } | { ok: false; message: string }
-}
-
-const REGULARITY_LABELS: Record<CycleRegularity, string> = {
-  regular: 'Regular',
-  somewhat_irregular: 'Somewhat irregular',
-  often_irregular: 'Often irregular',
-  unsure: 'Unsure',
 }
 
 export function PrivacySettingsCard({
   periodCount,
   symptomLogCount,
-  cyclePreferences,
-  onOpenCycleSetup,
   onClearAllData,
 }: PrivacySettingsCardProps) {
   const [isConfirmingClear, setIsConfirmingClear] = useState(false)
@@ -45,7 +30,7 @@ export function PrivacySettingsCard({
       setIsConfirmingClear(false)
       setStatusMessage({
         kind: 'success',
-        text: 'Saara local data — period records, symptom history aur preferences — is browser se permanently erase ho gaya.',
+        text: 'Saara local data — profile, period records, symptom history aur preferences — is browser se permanently erase ho gaya.',
       })
     } else {
       setIsConfirmingClear(false)
@@ -58,71 +43,6 @@ export function PrivacySettingsCard({
 
   return (
     <div className="space-y-6">
-      {/* Personal profile & cycle setup preferences */}
-      <Card className="p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
-              Personal Space &amp; Preferences
-            </h2>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Ye preferences actual historical cycle stats se alag stored hain.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenCycleSetup}
-            className="min-h-[42px] rounded-2xl border border-lavender-300 bg-lavender-50 px-4 py-2 text-xs font-semibold text-plum-700 transition hover:bg-lavender-100"
-          >
-            Edit Cycle Setup
-          </button>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
-            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-              Display Name
-            </p>
-            <p className="mt-1.5 text-base font-semibold text-ink">
-              {cyclePreferences.displayName ?? 'Not set'}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
-            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-              Usual Duration
-            </p>
-            <p className="mt-1.5 text-base font-semibold tabular-nums text-ink">
-              {cyclePreferences.usualPeriodDurationDays !== null
-                ? `${cyclePreferences.usualPeriodDurationDays} days`
-                : 'Not set'}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
-            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-              Usual Cycle Length
-            </p>
-            <p className="mt-1.5 text-base font-semibold tabular-nums text-ink">
-              {cyclePreferences.usualCycleLengthDays !== null
-                ? `${cyclePreferences.usualCycleLengthDays} days`
-                : 'Not set'}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-border-soft bg-canvas p-4">
-            <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-              Regularity
-            </p>
-            <p className="mt-1.5 text-base font-semibold text-ink">
-              {cyclePreferences.regularity
-                ? REGULARITY_LABELS[cyclePreferences.regularity]
-                : 'Not set'}
-            </p>
-          </div>
-        </div>
-      </Card>
-
       <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -145,7 +65,8 @@ export function PrivacySettingsCard({
               Browser-local storage is NOT encrypted
             </p>
             <p className="text-xs leading-relaxed">
-              Period records, daily check-ins, aur preferences is browser ke{' '}
+              Display name, height, weight, period records, daily check-ins, aur
+              cycle preferences is browser ke{' '}
               <code className="font-mono">localStorage</code> mein plain text
               ke roop mein saved hain. Koi bhi jiske paas is browser profile ya
               origin scripts ka access ho, woh inhe padh sakta hai.
@@ -160,7 +81,7 @@ export function PrivacySettingsCard({
               <code className="font-mono">fonts.googleapis.com</code> /{' '}
               <code className="font-mono">fonts.gstatic.com</code>) se load
               hote hain. Ye sirf standard font requests hain — inme tumhara
-              koi bhi health ya tracking data include nahi hota.
+              koi bhi health ya personal data include nahi hota.
             </p>
           </div>
         </div>
@@ -226,10 +147,10 @@ export function PrivacySettingsCard({
               Pakka saara data erase karna hai?
             </p>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Dono <strong>period records</strong> aur{' '}
-              <strong>symptom history</strong> (plus saved display name aur
-              cycle setup preferences) is browser se permanently delete ho
-              jayenge.
+              Tumhari <strong>profile (name, height, weight)</strong>,{' '}
+              <strong>period records</strong>, aur{' '}
+              <strong>symptom history</strong> is browser se permanently delete
+              ho jayenge.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">

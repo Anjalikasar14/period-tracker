@@ -12,12 +12,14 @@ import {
   type DailyLogEntry,
   type DateString,
   type FlowLevel,
+  type HeightPreference,
   type MoodOption,
   type PeriodFlowLevel,
   type PeriodLogEntry,
   type StorageError,
   type StorageWarning,
   type StoredTrackerData,
+  type WeightPreference,
 } from '../types/tracker'
 
 export const TRACKER_STORAGE_KEY = 'period-tracker-data'
@@ -41,10 +43,14 @@ export function createDefaultCyclePreferences(
 ): CyclePreferences {
   return {
     displayName: null,
+    height: null,
+    weight: null,
     usualPeriodDurationDays: null,
     usualCycleLengthDays: null,
     regularity: null,
     onboardingCompleted,
+    profilePromptDismissed: onboardingCompleted,
+    showOvulationEstimates: true,
   }
 }
 
@@ -79,6 +85,65 @@ function isValidRegularity(value: unknown): value is CycleRegularity {
 
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1
+}
+
+function sanitizeHeightPreference(raw: unknown): HeightPreference | null | 'invalid' {
+  if (raw === null || raw === undefined) return null
+  if (!isPlainObject(raw)) return 'invalid'
+
+  if (raw.unit === 'cm') {
+    if (
+      typeof raw.cm === 'number' &&
+      Number.isFinite(raw.cm) &&
+      raw.cm >= 50 &&
+      raw.cm <= 300
+    ) {
+      return { unit: 'cm', cm: Math.round(raw.cm * 10) / 10 }
+    }
+    return 'invalid'
+  }
+
+  if (raw.unit === 'ft-in') {
+    if (
+      typeof raw.feet === 'number' &&
+      Number.isInteger(raw.feet) &&
+      raw.feet >= 2 &&
+      raw.feet <= 9 &&
+      typeof raw.inches === 'number' &&
+      Number.isFinite(raw.inches) &&
+      raw.inches >= 0 &&
+      raw.inches < 12
+    ) {
+      return {
+        unit: 'ft-in',
+        feet: raw.feet,
+        inches: Math.round(raw.inches * 10) / 10,
+      }
+    }
+    return 'invalid'
+  }
+
+  return 'invalid'
+}
+
+function sanitizeWeightPreference(raw: unknown): WeightPreference | null | 'invalid' {
+  if (raw === null || raw === undefined) return null
+  if (!isPlainObject(raw)) return 'invalid'
+
+  if (
+    (raw.unit === 'kg' || raw.unit === 'lb') &&
+    typeof raw.value === 'number' &&
+    Number.isFinite(raw.value) &&
+    raw.value >= 1 &&
+    raw.value <= 500
+  ) {
+    return {
+      unit: raw.unit,
+      value: Math.round(raw.value * 10) / 10,
+    }
+  }
+
+  return 'invalid'
 }
 
 function sanitizePeriodRecords(
@@ -264,6 +329,14 @@ function sanitizeCyclePreferences(
     invalidFieldCount += 1
   }
 
+  const heightResult = sanitizeHeightPreference(raw.height)
+  const height = heightResult === 'invalid' ? null : heightResult
+  if (heightResult === 'invalid') invalidFieldCount += 1
+
+  const weightResult = sanitizeWeightPreference(raw.weight)
+  const weight = weightResult === 'invalid' ? null : weightResult
+  if (weightResult === 'invalid') invalidFieldCount += 1
+
   let usualPeriodDurationDays: number | null = null
   if (
     raw.usualPeriodDurationDays === null ||
@@ -302,13 +375,27 @@ function sanitizeCyclePreferences(
       ? raw.onboardingCompleted
       : fallbackOnboardingCompleted
 
+  const profilePromptDismissed =
+    typeof raw.profilePromptDismissed === 'boolean'
+      ? raw.profilePromptDismissed
+      : onboardingCompleted
+
+  const showOvulationEstimates =
+    typeof raw.showOvulationEstimates === 'boolean'
+      ? raw.showOvulationEstimates
+      : true
+
   return {
     cyclePreferences: {
       displayName,
+      height,
+      weight,
       usualPeriodDurationDays,
       usualCycleLengthDays,
       regularity,
       onboardingCompleted,
+      profilePromptDismissed,
+      showOvulationEstimates,
     },
     invalidFieldCount,
   }
@@ -343,7 +430,7 @@ function classifyStorageError(error: unknown): StorageError {
 }
 
 /**
- * Loads, migrates (v1/v2 -> v3), and validates locally stored tracker data.
+ * Loads, migrates (v1/v2/v3 -> v4), and validates locally stored tracker data.
  * Never fabricates daily flow entries from old overall flow values and never
  * logs personal tracking data to the console.
  */
@@ -400,6 +487,7 @@ export function loadTrackerData(todayDate: DateString): {
   if (
     version !== 1 &&
     version !== 2 &&
+    version !== 3 &&
     version !== TRACKER_STORAGE_SCHEMA_VERSION
   ) {
     return {

@@ -6,6 +6,7 @@ import {
 } from './dateUtils.js'
 import {
   CYCLE_PREDICTION_DISCLAIMER,
+  OVULATION_ESTIMATE_DISCLAIMER,
   type CloseStartGroup,
   type CycleConfidence,
   type CycleDataIssues,
@@ -17,6 +18,7 @@ import {
   type NextPeriodEstimate,
   type NormalizePeriodOptions,
   type OverlappingPeriodPair,
+  type OvulationEstimate,
   type PeriodRecord,
 } from './types.js'
 
@@ -46,6 +48,22 @@ export const MAX_WINDOW_BUFFER_DAYS = 7
  * Not a medical rule; records within this gap are never automatically merged or deleted.
  */
 export const CLOSE_START_REVIEW_GAP_DAYS = 10
+
+/**
+ * General textbook luteal-phase offset used strictly for calendar approximations.
+ * Actual ovulation varies widely by person and cycle and is NOT confirmed by calendar math.
+ */
+export const ESTIMATED_LUTEAL_OFFSET_DAYS = 14
+
+/**
+ * General 6-day estimated fertile window: 5 days before through estimated ovulation day (`[O - 5, O]`).
+ */
+export const FERTILE_WINDOW_DAYS_BEFORE_OVULATION = 5
+
+/**
+ * Minimum estimated cycle length required so `estimatedStartDate - 14` stays after the period start.
+ */
+export const MIN_CYCLE_LENGTH_FOR_OVULATION_ESTIMATE = 15
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
@@ -551,8 +569,95 @@ export function estimateNextPeriod(
 }
 
 /**
+ * Produces a rough calendar-based ovulation and fertile-window approximation derived
+ * solely from `nextPeriodEstimate`.
+ *
+ * Formula:
+ * - `estimatedOvulationDate = addDays(nextPeriodEstimate.estimatedStartDate, -14)`
+ * - `fertileWindowStartDate = addDays(estimatedOvulationDate, -5)`
+ * - `fertileWindowEndDate = estimatedOvulationDate`
+ *
+ * Height and weight are NEVER accepted as inputs.
+ * Historical consistency is NEVER described as proof of ovulation.
+ */
+export function estimateOvulation(
+  nextPeriodEstimate: NextPeriodEstimate,
+): OvulationEstimate {
+  const {
+    estimatedStartDate,
+    estimatedCycleLength,
+    confidence,
+    fallbackSource,
+    basedOnCycles,
+  } = nextPeriodEstimate
+
+  if (!estimatedStartDate || estimatedCycleLength === null) {
+    return {
+      estimatedOvulationDate: null,
+      fertileWindowStartDate: null,
+      fertileWindowEndDate: null,
+      confidence: 'insufficient',
+      fallbackSource: 'none',
+      basedOnCycles: 0,
+      explanation:
+        'Insufficient history: record at least one period to see rough estimated dates.',
+      disclaimer: OVULATION_ESTIMATE_DISCLAIMER,
+    }
+  }
+
+  if (estimatedCycleLength < MIN_CYCLE_LENGTH_FOR_OVULATION_ESTIMATE) {
+    return {
+      estimatedOvulationDate: null,
+      fertileWindowStartDate: null,
+      fertileWindowEndDate: null,
+      confidence: 'low',
+      fallbackSource,
+      basedOnCycles,
+      explanation:
+        'Estimated cycle length is too short for a standard 14-day calendar offset approximation.',
+      disclaimer: OVULATION_ESTIMATE_DISCLAIMER,
+    }
+  }
+
+  const estimatedOvulationDate = addDays(
+    estimatedStartDate,
+    -ESTIMATED_LUTEAL_OFFSET_DAYS,
+  )
+  const fertileWindowStartDate = addDays(
+    estimatedOvulationDate,
+    -FERTILE_WINDOW_DAYS_BEFORE_OVULATION,
+  )
+
+  let explanation: string
+  if (fallbackSource === 'preference') {
+    explanation =
+      'Rough starting estimate from your usual cycle-length preference — not historical data or confirmed ovulation.'
+  } else if (fallbackSource === 'default') {
+    explanation =
+      'Rough default estimate (28-day cycle assumption) due to insufficient history — not confirmed ovulation.'
+  } else if (confidence === 'high') {
+    explanation = `Rough calendar estimate based on ${basedOnCycles} consistent past cycles. Historical consistency is not proof of ovulation.`
+  } else if (confidence === 'medium') {
+    explanation = `Rough calendar estimate based on ${basedOnCycles} past cycles — actual timing can vary.`
+  } else {
+    explanation = `Low-confidence calendar estimate based on ${basedOnCycles} past ${basedOnCycles === 1 ? 'cycle' : 'cycles'} — actual timing may vary significantly.`
+  }
+
+  return {
+    estimatedOvulationDate,
+    fertileWindowStartDate,
+    fertileWindowEndDate: estimatedOvulationDate,
+    confidence,
+    fallbackSource,
+    basedOnCycles,
+    explanation,
+    disclaimer: OVULATION_ESTIMATE_DISCLAIMER,
+  }
+}
+
+/**
  * Orchestrates normalization, cycle-interval derivation, current cycle day,
- * and next-period estimation into a single deterministic summary.
+ * next-period estimation, and rough ovulation approximation into a deterministic summary.
  */
 export function calculateCycleSummary(
   records: readonly PeriodRecord[],
@@ -581,6 +686,7 @@ export function calculateCycleSummary(
     fallbackSource: options.fallbackSource,
     regularity: options.regularity,
   })
+  const ovulationEstimate = estimateOvulation(nextPeriodEstimate)
 
   return {
     validPeriods,
@@ -589,6 +695,7 @@ export function calculateCycleSummary(
     currentCycleDay,
     latestPeriodStartDate,
     nextPeriodEstimate,
+    ovulationEstimate,
     issues,
     disclaimer: CYCLE_PREDICTION_DISCLAIMER,
   }

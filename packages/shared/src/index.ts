@@ -1,5 +1,6 @@
 export {
   CYCLE_PREDICTION_DISCLAIMER,
+  OVULATION_ESTIMATE_DISCLAIMER,
   type CloseStartGroup,
   type CycleConfidence,
   type CycleDataIssues,
@@ -13,6 +14,7 @@ export {
   type NextPeriodEstimate,
   type NormalizePeriodOptions,
   type OverlappingPeriodPair,
+  type OvulationEstimate,
   type PeriodFlowLevel,
   type PeriodRecord,
 } from './types.js'
@@ -30,10 +32,13 @@ export {
 export {
   CLOSE_START_REVIEW_GAP_DAYS,
   DEFAULT_FALLBACK_CYCLE_LENGTH,
+  ESTIMATED_LUTEAL_OFFSET_DAYS,
   FALLBACK_WINDOW_BUFFER_DAYS,
+  FERTILE_WINDOW_DAYS_BEFORE_OVULATION,
   LIMITED_HISTORY_MIN_BUFFER_DAYS,
   MAX_RECENT_CYCLES_FOR_AVERAGE,
   MAX_WINDOW_BUFFER_DAYS,
+  MIN_CYCLE_LENGTH_FOR_OVULATION_ESTIMATE,
   MIN_HISTORY_WINDOW_BUFFER_DAYS,
   calculateCurrentCycleDay,
   calculateCycleIntervals,
@@ -41,6 +46,7 @@ export {
   calculatePeriodDuration,
   episodesOverlap,
   estimateNextPeriod,
+  estimateOvulation,
   findCloseStartGroups,
   normalizePeriodRecords,
   validateFallbackCycleLength,

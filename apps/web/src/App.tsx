@@ -16,6 +16,7 @@ import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
 import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
+import { MyProfileCard } from './components/settings/MyProfileCard'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
 import { Card } from './components/ui/Card'
@@ -34,6 +35,7 @@ import {
   type CyclePreferences,
   type DailyLogEntry,
   type DateString,
+  type EstimatedFertileWindow,
   type EstimatedWindow,
   type NavId,
   type PeriodLogEntry,
@@ -125,12 +127,10 @@ function App() {
   const [cyclePreferences, setCyclePreferences] = useState<CyclePreferences>(
     initialLoad.data.cyclePreferences,
   )
-  const [isCycleSetupOpen, setIsCycleSetupOpen] = useState(
-    () =>
-      initialLoad.data.periodRecords.length === 0 &&
-      !initialLoad.data.cyclePreferences.onboardingCompleted,
-  )
+  // Non-blocking profile setup invite opens only when the user chooses (after 1st period).
+  const [isCycleSetupOpen, setIsCycleSetupOpen] = useState(false)
   const [loggerResetKey, setLoggerResetKey] = useState(0)
+  const [profileResetKey, setProfileResetKey] = useState(0)
 
   const [storageWarning, setStorageWarning] = useState<StorageWarning | null>(
     initialLoad.warning,
@@ -169,6 +169,35 @@ function App() {
       fallbackSource,
     }
   }, [cycleSummary.nextPeriodEstimate])
+
+  const estimatedFertileWindow: EstimatedFertileWindow | null = useMemo(() => {
+    if (!cyclePreferences.showOvulationEstimates) return null
+    const {
+      estimatedOvulationDate,
+      fertileWindowStartDate,
+      fertileWindowEndDate,
+      fallbackSource,
+    } = cycleSummary.ovulationEstimate
+    if (
+      !estimatedOvulationDate ||
+      !fertileWindowStartDate ||
+      !fertileWindowEndDate
+    ) {
+      return null
+    }
+
+    return {
+      startDate: fertileWindowStartDate,
+      endDate: fertileWindowEndDate,
+      ovulationDate: estimatedOvulationDate,
+      fallbackSource,
+    }
+  }, [cyclePreferences.showOvulationEstimates, cycleSummary.ovulationEstimate])
+
+  const shouldShowProfileInvite =
+    periodRecords.length >= 1 &&
+    !cyclePreferences.onboardingCompleted &&
+    !cyclePreferences.profilePromptDismissed
 
   const todayLabel = FULL_DATE_FORMATTER.format(
     new Date(parseDateToUtcMs(todayDate)),
@@ -438,10 +467,27 @@ function App() {
     }
   }
 
+  function handleSaveProfilePreferences(
+    nextPreferences: CyclePreferences,
+  ): boolean {
+    setCyclePreferences(nextPreferences)
+    return persistSnapshot(periodRecords, logsByDate, nextPreferences)
+  }
+
+  function handleHideOvulationEstimates() {
+    const nextPreferences: CyclePreferences = {
+      ...cyclePreferences,
+      showOvulationEstimates: false,
+    }
+    setCyclePreferences(nextPreferences)
+    persistSnapshot(periodRecords, logsByDate, nextPreferences)
+  }
+
   function handleSkipCycleSetup() {
     const skippedPreferences: CyclePreferences = {
       ...cyclePreferences,
-      onboardingCompleted: true,
+      onboardingCompleted: false,
+      profilePromptDismissed: true,
     }
     setCyclePreferences(skippedPreferences)
     setIsCycleSetupOpen(false)
@@ -505,6 +551,7 @@ function App() {
     setStorageWarning(null)
     setStorageError(null)
     setLoggerResetKey((count) => count + 1)
+    setProfileResetKey((count) => count + 1)
 
     return { ok: true }
   }
@@ -634,7 +681,45 @@ function App() {
 
           {activeNav === 'dashboard' ? (
             <div className="space-y-6">
-              <CycleOverviewCard summary={cycleSummary} />
+              {shouldShowProfileInvite && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                  <div className="flex items-start gap-3">
+                    <CrescentIcon className="mt-0.5 h-5 w-5 shrink-0 text-plum-600" />
+                    <div>
+                      <p className="text-sm font-semibold text-ink">
+                        Pehla period logged ♡ Want to complete your profile?
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+                        Optional hai — nickname, height, weight, aur usual cycle
+                        setup kabhi bhi Settings → My Profile se update kar
+                        sakti ho.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSkipCycleSetup}
+                      className="min-h-[40px] rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                    >
+                      Abhi skip karo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsCycleSetupOpen(true)}
+                      className="min-h-[40px] rounded-xl bg-plum-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-plum-700"
+                    >
+                      Set up My Profile
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <CycleOverviewCard
+                summary={cycleSummary}
+                showOvulationEstimates={cyclePreferences.showOvulationEstimates}
+                onHideOvulationEstimates={handleHideOvulationEstimates}
+              />
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
                 <div className="xl:col-span-7">
                   <PeriodCalendar
@@ -644,6 +729,7 @@ function App() {
                     periodDates={periodDates}
                     logsByDate={logsByDate}
                     estimatedWindow={estimatedWindow}
+                    estimatedFertileWindow={estimatedFertileWindow}
                     onSelectDate={setSelectedDate}
                     onPrevMonth={() =>
                       setVisibleMonth((month) => shiftMonth(month, -1))
@@ -676,13 +762,18 @@ function App() {
               onMergeCloseGroup={handleMergeCloseGroup}
             />
           ) : activeNav === 'settings' ? (
-            <PrivacySettingsCard
-              periodCount={periodRecords.length}
-              symptomLogCount={Object.keys(logsByDate).length}
-              cyclePreferences={cyclePreferences}
-              onOpenCycleSetup={() => setIsCycleSetupOpen(true)}
-              onClearAllData={handleClearAllData}
-            />
+            <div className="space-y-6">
+              <MyProfileCard
+                key={profileResetKey}
+                preferences={cyclePreferences}
+                onSavePreferences={handleSaveProfilePreferences}
+              />
+              <PrivacySettingsCard
+                periodCount={periodRecords.length}
+                symptomLogCount={Object.keys(logsByDate).length}
+                onClearAllData={handleClearAllData}
+              />
+            </div>
           ) : (
             <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-lavender-50/40 to-blush-50/40 p-8 text-center sm:p-12">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender-100 text-plum-700">

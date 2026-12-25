@@ -120,6 +120,22 @@ export type NextPeriodEstimate = {
 }
 
 /**
+ * Rough calendar-based ovulation and fertile-window approximation.
+ * Height and weight are NEVER accepted as inputs to this calculation.
+ * These dates are NOT medically confirmed biological events.
+ */
+export type OvulationEstimate = {
+  estimatedOvulationDate: DateString | null
+  fertileWindowStartDate: DateString | null
+  fertileWindowEndDate: DateString | null
+  confidence: CycleConfidence
+  fallbackSource: FallbackSource
+  basedOnCycles: number
+  explanation: string
+  disclaimer: string
+}
+
+/**
  * Full summary returned by `calculateCycleSummary`.
  */
 export type CycleSummary = {
@@ -129,6 +145,7 @@ export type CycleSummary = {
   currentCycleDay: number | null
   latestPeriodStartDate: DateString | null
   nextPeriodEstimate: NextPeriodEstimate
+  ovulationEstimate: OvulationEstimate
   issues: CycleDataIssues
   disclaimer: string
 }
@@ -164,3 +181,9 @@ export type EstimateNextPeriodOptions = {
  */
 export const CYCLE_PREDICTION_DISCLAIMER =
   'Cycle estimates are informational approximations based solely on recorded past dates. They do not guarantee future dates or cycle phases and must not be used as contraception or medical advice.'
+
+/**
+ * Dedicated disclaimer for estimated ovulation and fertile-window dates.
+ */
+export const OVULATION_ESTIMATE_DISCLAIMER =
+  'Estimated ovulation and fertile-window dates are rough calendar approximations only — NOT confirmed biological events or proof of ovulation. Do NOT rely on them for contraception or pregnancy prevention.'

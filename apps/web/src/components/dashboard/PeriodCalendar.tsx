@@ -9,6 +9,7 @@ import type {
   CalendarMonth,
   DailyLogEntry,
   DateString,
+  EstimatedFertileWindow,
   EstimatedWindow,
   FlowLevel,
 } from '../../types/tracker'
@@ -22,6 +23,7 @@ type PeriodCalendarProps = {
   periodDates: ReadonlySet<DateString>
   logsByDate: Record<DateString, DailyLogEntry>
   estimatedWindow: EstimatedWindow | null
+  estimatedFertileWindow: EstimatedFertileWindow | null
   onSelectDate: (date: DateString) => void
   onPrevMonth: () => void
   onNextMonth: () => void
@@ -140,6 +142,7 @@ export function PeriodCalendar({
   periodDates,
   logsByDate,
   estimatedWindow,
+  estimatedFertileWindow,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -244,6 +247,13 @@ export function PeriodCalendar({
           const dailyFlow = logsByDate[dateString]?.flow ?? null
           const isToday = dateString === todayDate
           const isSelected = dateString === selectedDate
+          const isEstimatedOvulation =
+            estimatedFertileWindow?.ovulationDate === dateString
+          const isEstimatedFertile =
+            estimatedFertileWindow !== null &&
+            compareDateStrings(dateString, estimatedFertileWindow.startDate) >=
+              0 &&
+            compareDateStrings(dateString, estimatedFertileWindow.endDate) <= 0
 
           let cellClasses =
             'bg-surface-muted/45 text-ink hover:bg-surface-muted'
@@ -283,6 +293,11 @@ export function PeriodCalendar({
           if (dailyFlow !== null) {
             ariaParts.push(FLOW_ARIA_LABELS[dailyFlow])
           }
+          if (isEstimatedOvulation) {
+            ariaParts.push('estimated ovulation day, not confirmed')
+          } else if (isEstimatedFertile) {
+            ariaParts.push('estimated fertile window, not confirmed')
+          }
 
           return (
             <button
@@ -296,6 +311,16 @@ export function PeriodCalendar({
               }
               className={`relative flex aspect-square min-h-[40px] flex-col items-center justify-center rounded-2xl text-sm tabular-nums transition ${cellClasses}`}
             >
+              {isEstimatedFertile && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                    isEstimatedOvulation
+                      ? 'bg-plum-700 ring-2 ring-lavender-200'
+                      : 'bg-lavender-400'
+                  }`}
+                />
+              )}
               <span className={dailyFlow !== null ? '-translate-y-0.5' : ''}>
                 {dayNumber}
               </span>
@@ -349,6 +374,14 @@ export function PeriodCalendar({
           <FlowIndicator flow="heavy" />
           <span className="text-[11px] text-ink-muted">4 dots: flow</span>
         </div>
+        {estimatedFertileWindow && (
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-lavender-400" />
+            <span>Est. fertile window</span>
+            <span className="h-2 w-2 rounded-full bg-plum-700 ring-2 ring-lavender-200" />
+            <span>Est. ovulation (not confirmed)</span>
+          </div>
+        )}
       </div>
     </Card>
   )

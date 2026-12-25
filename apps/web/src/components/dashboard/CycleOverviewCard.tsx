@@ -11,6 +11,8 @@ import { CrescentIcon, InfoIcon } from '../ui/Icons'
 
 type CycleOverviewCardProps = {
   summary: CycleSummary
+  showOvulationEstimates: boolean
+  onHideOvulationEstimates: () => void
 }
 
 const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -45,8 +47,12 @@ function getConfidenceBadge(
   return { label: 'Low confidence', variant: 'neutral' }
 }
 
-export function CycleOverviewCard({ summary }: CycleOverviewCardProps) {
-  const { nextPeriodEstimate } = summary
+export function CycleOverviewCard({
+  summary,
+  showOvulationEstimates,
+  onHideOvulationEstimates,
+}: CycleOverviewCardProps) {
+  const { nextPeriodEstimate, ovulationEstimate } = summary
   const {
     confidence,
     usedFallbackDefault,
@@ -232,8 +238,56 @@ export function CycleOverviewCard({ summary }: CycleOverviewCardProps) {
         </div>
       </div>
 
+      {/* Secondary estimated ovulation & fertile-window strip (user-hideable) */}
+      {showOvulationEstimates && ovulationEstimate.confidence !== 'insufficient' && (
+        <div className="mt-4 rounded-2xl border border-lavender-200 bg-lavender-50/75 px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[11px] font-semibold tracking-wider text-plum-700 uppercase">
+                Estimated Ovulation &amp; Fertile Window
+              </p>
+              <Badge variant="lavender">Estimated · Not confirmed</Badge>
+            </div>
+            <button
+              type="button"
+              onClick={onHideOvulationEstimates}
+              className="text-[11px] font-medium text-plum-700 underline-offset-2 hover:underline"
+            >
+              Hide
+            </button>
+          </div>
+
+          {ovulationEstimate.estimatedOvulationDate &&
+          ovulationEstimate.fertileWindowStartDate &&
+          ovulationEstimate.fertileWindowEndDate ? (
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-x-6 gap-y-1.5 text-sm">
+              <p className="text-ink-secondary">
+                Est. Ovulation:{' '}
+                <strong className="font-semibold tabular-nums text-ink">
+                  {formatShortDate(ovulationEstimate.estimatedOvulationDate)}
+                </strong>
+              </p>
+              <p className="text-ink-secondary">
+                Est. Fertile Window:{' '}
+                <strong className="font-semibold tabular-nums text-ink">
+                  {formatShortDate(ovulationEstimate.fertileWindowStartDate)} –{' '}
+                  {formatShortDate(ovulationEstimate.fertileWindowEndDate)}
+                </strong>
+              </p>
+            </div>
+          ) : null}
+
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+            {ovulationEstimate.explanation}
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
+            {ovulationEstimate.disclaimer}
+          </p>
+        </div>
+      )}
+
       {/* Honest non-contraception / estimate disclaimer from shared engine */}
-      <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-border-soft bg-surface/85 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
+      <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-border-soft bg-surface/85 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
         <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
         <p>{summary.disclaimer}</p>
       </div>

@@ -6,6 +6,7 @@ import type {
   DateString,
   FallbackSource,
   FlowLevel,
+  OvulationEstimate,
   PeriodFlowLevel,
   PeriodRecord,
 } from '@period-tracker/shared'
@@ -18,6 +19,7 @@ export type {
   DateString,
   FallbackSource,
   FlowLevel,
+  OvulationEstimate,
   PeriodFlowLevel,
   PeriodRecord,
 }
@@ -41,6 +43,13 @@ export type CalendarMonth = {
 export type EstimatedWindow = {
   startDate: DateString
   endDate: DateString
+  fallbackSource: FallbackSource
+}
+
+export type EstimatedFertileWindow = {
+  startDate: DateString
+  endDate: DateString
+  ovulationDate: DateString
   fallbackSource: FallbackSource
 }
 
@@ -89,18 +98,37 @@ export type PeriodLogEntry = PeriodRecord & {
   legacyOverallFlow?: PeriodFlowLevel
 }
 
+export type HeightUnit = 'cm' | 'ft-in'
+export type WeightUnit = 'kg' | 'lb'
+
+export type HeightPreference =
+  | { unit: 'cm'; cm: number }
+  | { unit: 'ft-in'; feet: number; inches: number }
+
+export type WeightPreference = {
+  unit: WeightUnit
+  value: number
+}
+
 /**
- * User-supplied setup preferences stored separately from actual historical period episodes.
+ * User-supplied personal profile & setup preferences stored separately from
+ * actual historical period records.
+ *
+ * Height and weight are NEVER passed to or used by cycle/ovulation calculations.
  */
 export type CyclePreferences = {
   displayName: string | null
+  height: HeightPreference | null
+  weight: WeightPreference | null
   usualPeriodDurationDays: number | null
   usualCycleLengthDays: number | null
   regularity: CycleRegularity | null
   onboardingCompleted: boolean
+  profilePromptDismissed: boolean
+  showOvulationEstimates: boolean
 }
 
-export const TRACKER_STORAGE_SCHEMA_VERSION = 3 as const
+export const TRACKER_STORAGE_SCHEMA_VERSION = 4 as const
 
 export type StoredTrackerData = {
   schemaVersion: typeof TRACKER_STORAGE_SCHEMA_VERSION

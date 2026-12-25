@@ -10,6 +10,10 @@ import type {
   CyclePreferences,
   CycleRegularity,
   DateString,
+  HeightPreference,
+  HeightUnit,
+  WeightPreference,
+  WeightUnit,
 } from '../../types/tracker'
 import { CloseIcon, CrescentIcon } from '../ui/Icons'
 
@@ -52,15 +56,30 @@ const REGULARITY_OPTIONS: {
   },
 ]
 
-function parseOptionalPositiveInt(raw: string): number | null | 'invalid' {
+function parseOptionalPositiveInt(
+  raw: string,
+  min = 1,
+): number | null | 'invalid' {
   const trimmed = raw.trim()
   if (trimmed === '') return null
   if (!/^\d+$/.test(trimmed)) return 'invalid'
 
   const parsed = Number(trimmed)
-  if (!Number.isInteger(parsed) || parsed < 1) return 'invalid'
+  if (!Number.isInteger(parsed) || parsed < min) return 'invalid'
 
   return parsed
+}
+
+function parseOptionalFloat(
+  raw: string,
+  min: number,
+  max: number,
+): number | null | 'invalid' {
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  const num = Number(trimmed)
+  if (!Number.isFinite(num) || num < min || num > max) return 'invalid'
+  return Math.round(num * 10) / 10
 }
 
 export function CycleSetupModal({
@@ -73,6 +92,30 @@ export function CycleSetupModal({
 }: CycleSetupModalProps) {
   const [displayNameInput, setDisplayNameInput] = useState(
     initialPreferences.displayName ?? '',
+  )
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>(
+    initialPreferences.height?.unit ?? 'cm',
+  )
+  const [heightCmInput, setHeightCmInput] = useState(
+    initialPreferences.height?.unit === 'cm'
+      ? String(initialPreferences.height.cm)
+      : '',
+  )
+  const [heightFeetInput, setHeightFeetInput] = useState(
+    initialPreferences.height?.unit === 'ft-in'
+      ? String(initialPreferences.height.feet)
+      : '',
+  )
+  const [heightInchesInput, setHeightInchesInput] = useState(
+    initialPreferences.height?.unit === 'ft-in'
+      ? String(initialPreferences.height.inches)
+      : '',
+  )
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(
+    initialPreferences.weight?.unit ?? 'kg',
+  )
+  const [weightInput, setWeightInput] = useState(
+    initialPreferences.weight ? String(initialPreferences.weight.value) : '',
   )
   const [lastPeriodStart, setLastPeriodStart] = useState('')
   const [periodDurationInput, setPeriodDurationInput] = useState(
@@ -110,8 +153,57 @@ export function CycleSetupModal({
         ? trimmedName.slice(0, MAX_DISPLAY_NAME_LENGTH)
         : null
 
+    let height: HeightPreference | null = null
+    if (heightUnit === 'cm') {
+      const parsedCm = parseOptionalFloat(heightCmInput, 50, 300)
+      if (parsedCm === 'invalid') {
+        setErrorMessage(
+          'Height (cm) 50 aur 300 ke beech honi chahiye, ya blank chhod do.',
+        )
+        return
+      }
+      if (parsedCm !== null) {
+        height = { unit: 'cm', cm: parsedCm }
+      }
+    } else {
+      const hasAny =
+        heightFeetInput.trim() !== '' || heightInchesInput.trim() !== ''
+      if (hasAny) {
+        const parsedFeet = parseOptionalPositiveInt(heightFeetInput, 2)
+        const parsedInches =
+          heightInchesInput.trim() === ''
+            ? 0
+            : parseOptionalFloat(heightInchesInput, 0, 11.9)
+        if (
+          parsedFeet === 'invalid' ||
+          parsedFeet === null ||
+          parsedFeet > 9 ||
+          parsedInches === 'invalid' ||
+          parsedInches === null
+        ) {
+          setErrorMessage(
+            'Height (ft/in) mein feet 2–9 aur inches 0–11.9 hone chahiye, ya blank chhod do.',
+          )
+          return
+        }
+        height = { unit: 'ft-in', feet: parsedFeet, inches: parsedInches }
+      }
+    }
+
+    let weight: WeightPreference | null = null
+    const parsedWeight = parseOptionalFloat(weightInput, 1, 500)
+    if (parsedWeight === 'invalid') {
+      setErrorMessage(
+        `Weight (${weightUnit}) 1 aur 500 ke beech hona chahiye, ya blank chhod do.`,
+      )
+      return
+    }
+    if (parsedWeight !== null) {
+      weight = { unit: weightUnit, value: parsedWeight }
+    }
+
     let validatedStartDate: DateString | null = null
-    if (lastPeriodStart.trim() !== '') {
+    if (!hasExistingRecords && lastPeriodStart.trim() !== '') {
       if (!isValidDateString(lastPeriodStart)) {
         setErrorMessage('Please enter a valid last period start date.')
         return
@@ -144,10 +236,14 @@ export function CycleSetupModal({
     onSave({
       preferences: {
         displayName,
+        height,
+        weight,
         usualPeriodDurationDays: parsedDuration,
         usualCycleLengthDays: parsedCycleLength,
         regularity,
         onboardingCompleted: true,
+        profilePromptDismissed: true,
+        showOvulationEstimates: initialPreferences.showOvulationEstimates,
       },
       lastPeriodStartDate: validatedStartDate,
     })
@@ -181,11 +277,11 @@ export function CycleSetupModal({
                 className="font-serif text-xl font-medium text-ink"
               >
                 {hasExistingRecords
-                  ? 'Your cycle preferences'
+                  ? 'Complete your profile ♡'
                   : "Let's set up your space ♡"}
               </h2>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Your cycle, your pace. Jo pata ho woh bharo, baaki skip kar do.
+                Sab optional hai — jo pata ho woh bharo, baaki skip kar do.
               </p>
             </div>
           </div>
@@ -227,7 +323,153 @@ export function CycleSetupModal({
             />
           </div>
 
-          {/* Question 1: Last period start date */}
+          {/* Optional height & weight (strictly personal profile; never used in calculations) */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor={
+                    heightUnit === 'cm' ? 'setup-height-cm' : 'setup-height-ft'
+                  }
+                  className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+                >
+                  Height (optional)
+                </label>
+                <div
+                  role="group"
+                  aria-label="Height unit"
+                  className="inline-flex rounded-full border border-border-soft bg-surface-muted p-0.5 text-[11px]"
+                >
+                  {(['cm', 'ft-in'] as const).map((unit) => (
+                    <button
+                      key={unit}
+                      type="button"
+                      onClick={() => {
+                        setHeightUnit(unit)
+                        setErrorMessage(null)
+                      }}
+                      aria-pressed={heightUnit === unit}
+                      className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                        heightUnit === unit
+                          ? 'bg-surface text-ink shadow-xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {unit === 'cm' ? 'cm' : 'ft/in'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {heightUnit === 'cm' ? (
+                <input
+                  id="setup-height-cm"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min={50}
+                  max={300}
+                  placeholder="e.g., 162"
+                  value={heightCmInput}
+                  onChange={(event) => {
+                    setHeightCmInput(event.target.value)
+                    setErrorMessage(null)
+                  }}
+                  className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                />
+              ) : (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <input
+                    id="setup-height-ft"
+                    type="number"
+                    inputMode="numeric"
+                    min={2}
+                    max={9}
+                    step={1}
+                    placeholder="ft"
+                    aria-label="Height feet"
+                    value={heightFeetInput}
+                    onChange={(event) => {
+                      setHeightFeetInput(event.target.value)
+                      setErrorMessage(null)
+                    }}
+                    className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                  />
+                  <input
+                    id="setup-height-in"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={11.9}
+                    step="0.5"
+                    placeholder="in"
+                    aria-label="Height inches"
+                    value={heightInchesInput}
+                    onChange={(event) => {
+                      setHeightInchesInput(event.target.value)
+                      setErrorMessage(null)
+                    }}
+                    className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-3 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="setup-weight"
+                  className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+                >
+                  Weight (optional)
+                </label>
+                <div
+                  role="group"
+                  aria-label="Weight unit"
+                  className="inline-flex rounded-full border border-border-soft bg-surface-muted p-0.5 text-[11px]"
+                >
+                  {(['kg', 'lb'] as const).map((unit) => (
+                    <button
+                      key={unit}
+                      type="button"
+                      onClick={() => {
+                        setWeightUnit(unit)
+                        setErrorMessage(null)
+                      }}
+                      aria-pressed={weightUnit === unit}
+                      className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                        weightUnit === unit
+                          ? 'bg-surface text-ink shadow-xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {unit}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                id="setup-weight"
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                min={1}
+                max={500}
+                placeholder={weightUnit === 'kg' ? 'e.g., 55' : 'e.g., 121'}
+                value={weightInput}
+                onChange={(event) => {
+                  setWeightInput(event.target.value)
+                  setErrorMessage(null)
+                }}
+                className="mt-2 min-h-[44px] w-full rounded-2xl border border-border-strong bg-canvas px-4 py-2.5 text-sm text-ink transition focus:border-blush-400 focus:ring-2 focus:ring-blush-200"
+              />
+            </div>
+          </div>
+          <p className="-mt-2 text-[11px] text-ink-muted">
+            Height aur weight sirf personal profile ke liye hain — cycle ya
+            ovulation estimates mein use nahi hote.
+          </p>
+
+          {/* Last period start date — skipped if a period is already logged */}
           {!hasExistingRecords && (
             <div>
               <label
@@ -254,7 +496,7 @@ export function CycleSetupModal({
             </div>
           )}
 
-          {/* Question 2: Usual period duration */}
+          {/* Usual period duration */}
           <div>
             <label
               htmlFor="setup-period-duration"
@@ -263,8 +505,8 @@ export function CycleSetupModal({
               {questionNumber++}. Usual period duration in days (optional)
             </label>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Bleeding generally kitne din rehti hai. Ye sirf ek preference hai —
-              actual history logged start/end dates se calculate hoti hai.
+              Bleeding generally kitne din rehti hai (preference only — actual
+              duration logged dates se aati hai).
             </p>
             <input
               id="setup-period-duration"
@@ -282,7 +524,7 @@ export function CycleSetupModal({
             />
           </div>
 
-          {/* Question 3: Usual cycle length */}
+          {/* Usual cycle length */}
           <div>
             <label
               htmlFor="setup-cycle-length"
@@ -291,8 +533,8 @@ export function CycleSetupModal({
               {questionNumber++}. Usual cycle length in days (optional)
             </label>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Ek period ke start se agle period ke start tak ke days. Historical
-              stats se alag rakha jaata hai — sirf initial estimate ke liye.
+              Ek period start se agle start tak ke days. Sirf starting estimate
+              ke liye jab tak real history na ban jaye.
             </p>
             <input
               id="setup-cycle-length"
@@ -310,7 +552,7 @@ export function CycleSetupModal({
             />
           </div>
 
-          {/* Question 4: Cycle regularity */}
+          {/* Cycle regularity */}
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
               {questionNumber}. Cycle regularity (optional)
@@ -330,7 +572,7 @@ export function CycleSetupModal({
                       setRegularity(isActive ? null : option.value)
                     }
                     aria-pressed={isActive}
-                    className={`min-h-[58px] rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                    className={`min-h-[56px] rounded-2xl border px-3.5 py-2.5 text-left transition ${
                       isActive
                         ? 'border-lavender-400 bg-lavender-50 text-plum-700 ring-1 ring-lavender-300'
                         : 'border-border-soft bg-surface text-ink-secondary hover:border-lavender-200 hover:bg-lavender-50/45'
@@ -380,7 +622,7 @@ export function CycleSetupModal({
               type="submit"
               className="min-h-[44px] rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
             >
-              Save setup
+              Save Profile
             </button>
           </div>
         </form>
