@@ -16,22 +16,6 @@ import {
   SAMPLE_TODAY_LABEL,
 } from './data/mockData'
 import type { NavId, PeriodLogEntry } from './types/tracker'
-function CycleStatus() {
-  function handleClick() {
-    alert('Button clicked')
-  }
-
-  return (
-    <div>
-      <h2>Your Cycle</h2>
-      <p>Day 12</p>
-      <p>Follicular Phase</p>
-      <button onClick={handleClick}>
-        View Cycle Details
-      </button>
-    </div>
-  )
-}
 
 function App() {
   const [activeNav, setActiveNav] = useState<NavId>('dashboard')
@@ -93,7 +77,6 @@ function App() {
           {activeNav === 'dashboard' ? (
             <div className="space-y-6">
               <CycleOverviewCard data={SAMPLE_CYCLE_OVERVIEW} />
-              <CycleStatus />
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
                 <div className="xl:col-span-7">
                   <PeriodCalendar
