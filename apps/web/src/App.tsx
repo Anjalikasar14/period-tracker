@@ -691,8 +691,7 @@ function App() {
                       </p>
                       <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
                         Optional hai — nickname, height, weight, aur usual cycle
-                        setup kabhi bhi Settings → My Profile se update kar
-                        sakti ho.
+                        setup kabhi bhi My Profile se update kar sakti ho.
                       </p>
                     </div>
                   </div>
@@ -761,19 +760,18 @@ function App() {
               onDeleteRecord={handleDeletePeriod}
               onMergeCloseGroup={handleMergeCloseGroup}
             />
+          ) : activeNav === 'profile' ? (
+            <MyProfileCard
+              key={profileResetKey}
+              preferences={cyclePreferences}
+              onSavePreferences={handleSaveProfilePreferences}
+            />
           ) : activeNav === 'settings' ? (
-            <div className="space-y-6">
-              <MyProfileCard
-                key={profileResetKey}
-                preferences={cyclePreferences}
-                onSavePreferences={handleSaveProfilePreferences}
-              />
-              <PrivacySettingsCard
-                periodCount={periodRecords.length}
-                symptomLogCount={Object.keys(logsByDate).length}
-                onClearAllData={handleClearAllData}
-              />
-            </div>
+            <PrivacySettingsCard
+              periodCount={periodRecords.length}
+              symptomLogCount={Object.keys(logsByDate).length}
+              onClearAllData={handleClearAllData}
+            />
           ) : (
             <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-lavender-50/40 to-blush-50/40 p-8 text-center sm:p-12">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender-100 text-plum-700">

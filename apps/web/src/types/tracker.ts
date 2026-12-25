@@ -24,7 +24,13 @@ export type {
   PeriodRecord,
 }
 
-export type NavId = 'dashboard' | 'calendar' | 'history' | 'insights' | 'settings'
+export type NavId =
+  | 'dashboard'
+  | 'calendar'
+  | 'history'
+  | 'insights'
+  | 'profile'
+  | 'settings'
 
 export type NavItem = {
   id: NavId

@@ -9,6 +9,7 @@ import {
   HistoryIcon,
   InsightsIcon,
   MenuIcon,
+  ProfileIcon,
   SettingsIcon,
 } from '../ui/Icons'
 
@@ -30,6 +31,8 @@ function NavIcon({ id, className }: { id: NavId; className?: string }) {
       return <HistoryIcon className={className} />
     case 'insights':
       return <InsightsIcon className={className} />
+    case 'profile':
+      return <ProfileIcon className={className} />
     case 'settings':
       return <SettingsIcon className={className} />
   }
