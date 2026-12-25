@@ -1,12 +1,17 @@
 import {
+  addDays,
   compareDateStrings,
-  diffInDays,
   formatUtcMsToDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { WEEKDAY_LABELS } from '../../data/mockData'
+import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
+import {
+  formatPeriodRange,
+  type PeriodSelectionDiff,
+} from '../../lib/periodSelection'
 import type {
   CalendarDayStatus,
   CalendarMonth,
@@ -23,13 +28,14 @@ import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon, PlusIcon } from '../ui/Icons'
 
 type PeriodSelectionModeProps = {
-  mode: 'create' | 'edit'
   draftDates: readonly DateString[]
-  blockedDates: ReadonlySet<DateString>
+  pendingDiff: PeriodSelectionDiff | null
   error: string | null
   onToggleDate: (date: DateString) => void
   onCancel: () => void
-  onSave: () => void
+  onRequestSave: () => void
+  onConfirmSave: () => void
+  onDismissConfirm: () => void
 }
 
 type PeriodCalendarProps = {
@@ -189,23 +195,22 @@ export function PeriodCalendar({
   const isSelecting = selectionMode !== null
   const draftDateSet = new Set(selectionMode?.draftDates ?? [])
   const sortedDraftDates = selectionMode?.draftDates ?? []
-  const draftFirstDate = sortedDraftDates[0] ?? null
-  const draftLastDate =
-    sortedDraftDates.length > 0
-      ? sortedDraftDates[sortedDraftDates.length - 1]
-      : null
-  const draftIsConsecutive =
-    draftFirstDate !== null &&
-    draftLastDate !== null &&
-    diffInDays(draftFirstDate, draftLastDate) + 1 === sortedDraftDates.length
+  const pendingDiff = selectionMode?.pendingDiff ?? null
+  const keepEditingRef = useRef<HTMLButtonElement | null>(null)
 
   const onCancelRef = useRef(selectionMode?.onCancel)
   useEffect(() => {
     onCancelRef.current = selectionMode?.onCancel
   }, [selectionMode?.onCancel])
 
+  useInlineConfirmFocus({
+    isOpen: isSelecting && pendingDiff !== null,
+    focusRef: keepEditingRef,
+    onCancel: () => selectionMode?.onDismissConfirm(),
+  })
+
   useEffect(() => {
-    if (!isSelecting) return
+    if (!isSelecting || pendingDiff !== null) return
     function handleKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -214,7 +219,7 @@ export function PeriodCalendar({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isSelecting])
+  }, [isSelecting, pendingDiff])
 
   const dayButtonRefs = useRef<Map<DateString, HTMLButtonElement>>(new Map())
   const [rovingFocusDate, setRovingFocusDate] = useState<DateString | null>(
@@ -284,11 +289,7 @@ export function PeriodCalendar({
                 Period Calendar
               </h2>
               {isSelecting && (
-                <Badge variant="blush">
-                  {selectionMode.mode === 'edit'
-                    ? 'Editing period dates'
-                    : 'Selecting period dates'}
-                </Badge>
+                <Badge variant="blush">Selecting period dates</Badge>
               )}
             </div>
             <p
@@ -427,11 +428,13 @@ export function PeriodCalendar({
 
           const isFutureDay = compareDateStrings(dateString, todayDate) > 0
           const isTickedInDraft = isSelecting && draftDateSet.has(dateString)
-          const isDraftFirst = isTickedInDraft && dateString === draftFirstDate
-          const isDraftLast = isTickedInDraft && dateString === draftLastDate
-          const isBlockedInSelection =
-            isSelecting &&
-            (isFutureDay || selectionMode.blockedDates.has(dateString))
+          const hasPrevTicked =
+            isTickedInDraft && draftDateSet.has(addDays(dateString, -1))
+          const hasNextTicked =
+            isTickedInDraft && draftDateSet.has(addDays(dateString, 1))
+          const isDraftFirst = isTickedInDraft && !hasPrevTicked
+          const isDraftLast = isTickedInDraft && !hasNextTicked
+          const isBlockedInSelection = isSelecting && isFutureDay
 
           let cellClasses =
             'bg-surface-muted/45 text-ink hover:bg-surface-muted'
@@ -492,20 +495,18 @@ export function PeriodCalendar({
           if (isSelecting) {
             if (isTickedInDraft) {
               if (isDraftFirst && isDraftLast) {
-                ariaParts.push('selected period start date')
+                ariaParts.push('ticked period day, tap to remove')
               } else if (isDraftFirst) {
-                ariaParts.push('selected period start date')
+                ariaParts.push('ticked period start date, tap to remove')
               } else if (isDraftLast) {
-                ariaParts.push('selected period end date')
+                ariaParts.push('ticked period end date, tap to remove')
               } else {
-                ariaParts.push('selected period date')
+                ariaParts.push('ticked period date, tap to remove')
               }
             } else if (isFutureDay) {
               ariaParts.push('future date, cannot select for period')
-            } else if (selectionMode.blockedDates.has(dateString)) {
-              ariaParts.push('already belongs to another logged period')
             } else {
-              ariaParts.push('tap to select for period')
+              ariaParts.push('tap to add tick for period')
             }
           } else {
             if (status === 'period' && periodRole) {
@@ -652,41 +653,28 @@ export function PeriodCalendar({
         })}
       </div>
 
-      {/* Period selection mode Cancel / Save action bar directly below calendar */}
-      {isSelecting && (
+      {/* Period selection mode Cancel / Save / Change Summary bar directly below calendar */}
+      {isSelecting && !pendingDiff && (
         <div
           role="region"
           aria-label="Period date selection actions"
           className="mt-5 space-y-3 rounded-2xl border border-dusty-200 bg-dusty-50/75 p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-            {sortedDraftDates.length === 0 ? (
-              <span>
-                Calendar par consecutive dates tap karke select karo (tick
-                lagao).
-              </span>
-            ) : sortedDraftDates.length === 1 && draftFirstDate ? (
-              <span>
-                Selected:{' '}
-                <strong className="font-semibold text-burgundy-700">
-                  Start: {SHORT_TODAY_FORMATTER.format(new Date(parseDateToUtcMs(draftFirstDate)))} ({draftFirstDate})
-                </strong>{' '}
-                · 1 day
-              </span>
-            ) : draftFirstDate && draftLastDate ? (
-              <span>
-                Selected:{' '}
-                <strong className="font-semibold text-burgundy-700">
-                  {SHORT_TODAY_FORMATTER.format(new Date(parseDateToUtcMs(draftFirstDate)))}
-                </strong>{' '}
-                →{' '}
-                <strong className="font-semibold text-burgundy-700">
-                  {SHORT_TODAY_FORMATTER.format(new Date(parseDateToUtcMs(draftLastDate)))}
-                </strong>{' '}
-                ({sortedDraftDates.length} ticked
-                {draftIsConsecutive ? ' · consecutive' : ' · has gap'})
-              </span>
-            ) : null}
+            <span>
+              {sortedDraftDates.length === 0 ? (
+                'Koi date ticked nahi hai — Save karne par existing periods remove karne ki confirmation milegi.'
+              ) : (
+                <>
+                  <strong className="font-semibold text-burgundy-700 tabular-nums">
+                    {sortedDraftDates.length}{' '}
+                    {sortedDraftDates.length === 1 ? 'date' : 'dates'} ticked
+                  </strong>{' '}
+                  · Existing saved dates pre-ticked hain; tap karke add ya
+                  remove karo.
+                </>
+              )}
+            </span>
 
             <span className="font-medium text-ink-muted">
               Press Esc to cancel
@@ -713,10 +701,98 @@ export function PeriodCalendar({
             </button>
             <button
               type="button"
-              onClick={selectionMode.onSave}
+              onClick={selectionMode.onRequestSave}
               className="min-h-[42px] rounded-full bg-burgundy-700 px-6 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 active:scale-[0.99]"
             >
-              {selectionMode.mode === 'edit' ? 'Save Changes' : 'Save Period'}
+              Save
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Explicit change-summary confirmation before modifying or removing existing periods */}
+      {isSelecting && pendingDiff && (
+        <div
+          role="alertdialog"
+          aria-labelledby="period-changes-confirm-title"
+          className="mt-5 space-y-3 rounded-2xl border border-dusty-300 bg-dusty-50 p-4"
+        >
+          <div>
+            <h3
+              id="period-changes-confirm-title"
+              className="font-serif text-base font-medium text-burgundy-700"
+            >
+              Confirm period changes
+            </h3>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Save karne se pehle ye exact changes review kar lo. Daily flow,
+              mood aur symptoms apne original dates par safe rahenge.
+            </p>
+          </div>
+
+          <ul className="space-y-1.5 text-xs">
+            {pendingDiff.added.map((record) => (
+              <li
+                key={`add-${record.startDate}`}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-sage-200 bg-sage-50 px-3 py-2 text-sage-800"
+              >
+                <Badge variant="lavender">Added</Badge>
+                <span className="font-mono font-medium">
+                  {formatPeriodRange(record)}
+                </span>
+              </li>
+            ))}
+            {pendingDiff.modified.map(({ before, after }) => (
+              <li
+                key={`mod-${before.startDate}-${after.startDate}`}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-dusty-200 bg-surface px-3 py-2 text-ink"
+              >
+                <Badge variant="neutral">Updated</Badge>
+                <span className="font-mono text-ink-muted line-through">
+                  {formatPeriodRange(before)}
+                </span>
+                <span aria-hidden="true">→</span>
+                <span className="font-mono font-semibold text-burgundy-700">
+                  {formatPeriodRange(after)}
+                </span>
+              </li>
+            ))}
+            {pendingDiff.removed.map((record) => (
+              <li
+                key={`rem-${record.startDate}`}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-dusty-300 bg-dusty-100/75 px-3 py-2 text-burgundy-700"
+              >
+                <Badge variant="blush">Removed</Badge>
+                <span className="font-mono font-semibold">
+                  {formatPeriodRange(record)}
+                </span>
+                <span className="text-[11px]">(all dates unticked)</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+            <button
+              ref={keepEditingRef}
+              type="button"
+              onClick={selectionMode.onDismissConfirm}
+              className="min-h-[42px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+            >
+              Keep editing
+            </button>
+            <button
+              type="button"
+              onClick={selectionMode.onCancel}
+              className="min-h-[42px] rounded-full border border-border-soft bg-surface px-4 py-2 text-xs font-medium text-ink-muted transition hover:bg-surface-muted hover:text-ink"
+            >
+              Cancel all
+            </button>
+            <button
+              type="button"
+              onClick={selectionMode.onConfirmSave}
+              className="min-h-[42px] rounded-full bg-burgundy-700 px-5 py-2 text-xs font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
+            >
+              Confirm &amp; Save
             </button>
           </div>
         </div>

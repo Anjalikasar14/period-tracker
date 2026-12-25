@@ -4,9 +4,8 @@ import {
   isValidDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
-import { useRef, useState } from 'react'
 import { MOOD_OPTIONS, SYMPTOM_OPTIONS } from '../../data/mockData'
-import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
+import type { PeriodSelectionDiff } from '../../lib/periodSelection'
 import type {
   CalendarMonth,
   DailyLogEntry,
@@ -22,16 +21,16 @@ import { SymptomLogger } from '../dashboard/SymptomLogger'
 import { Badge } from '../ui/Badge'
 import { DaisySprig } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
-import { PlusIcon } from '../ui/Icons'
 
 type CalendarSelectionMode = {
-  mode: 'create' | 'edit'
   draftDates: readonly DateString[]
-  blockedDates: ReadonlySet<DateString>
+  pendingDiff: PeriodSelectionDiff | null
   error: string | null
   onToggleDate: (date: DateString) => void
   onCancel: () => void
-  onSave: () => void
+  onRequestSave: () => void
+  onConfirmSave: () => void
+  onDismissConfirm: () => void
 }
 
 type CalendarViewProps = {
@@ -56,8 +55,6 @@ type CalendarViewProps = {
   ) => boolean
   onConfirmDailyLogSave: (date: DateString) => boolean
   onStartLogPeriod: () => void
-  onEditPeriod: (record: PeriodLogEntry) => void
-  onDeletePeriod: (startDate: DateString) => boolean
   selectionMode?: CalendarSelectionMode | null
 }
 
@@ -121,20 +118,8 @@ export function CalendarView({
   onUpdateDailyLog,
   onConfirmDailyLogSave,
   onStartLogPeriod,
-  onEditPeriod,
-  onDeletePeriod,
   selectionMode = null,
 }: CalendarViewProps) {
-  const [confirmingDeleteStart, setConfirmingDeleteStart] =
-    useState<DateString | null>(null)
-  const cancelDeleteRef = useRef<HTMLButtonElement | null>(null)
-
-  useInlineConfirmFocus({
-    isOpen: confirmingDeleteStart !== null,
-    focusRef: cancelDeleteRef,
-    onCancel: () => setConfirmingDeleteStart(null),
-  })
-
   const selectedDateLabel = FULL_SELECTED_DATE_FORMATTER.format(
     new Date(parseDateToUtcMs(selectedDate)),
   )
@@ -160,11 +145,6 @@ export function CalendarView({
     currentDailyLog.flow !== null ||
     currentDailyLog.mood !== null ||
     currentDailyLog.symptoms.length > 0
-
-  function handleConfirmDelete(startDate: DateString) {
-    onDeletePeriod(startDate)
-    setConfirmingDeleteStart(null)
-  }
 
   return (
     <div className="space-y-5">
@@ -195,20 +175,11 @@ export function CalendarView({
             logsByDate={logsByDate}
             estimatedWindow={estimatedWindow}
             estimatedFertileWindow={estimatedFertileWindow}
-            onSelectDate={(date) => {
-              setConfirmingDeleteStart(null)
-              onSelectDate(date)
-            }}
+            onSelectDate={onSelectDate}
             onPrevMonth={onPrevMonth}
             onNextMonth={onNextMonth}
-            onGoToToday={() => {
-              setConfirmingDeleteStart(null)
-              onGoToToday()
-            }}
-            onStartLogPeriod={() => {
-              setConfirmingDeleteStart(null)
-              onStartLogPeriod()
-            }}
+            onGoToToday={onGoToToday}
+            onStartLogPeriod={onStartLogPeriod}
             selectionMode={selectionMode}
           />
         </div>
@@ -231,131 +202,67 @@ export function CalendarView({
               </div>
             </div>
 
-            {/* Period membership + Edit / Delete controls */}
+            {/* Read-only period membership summary — manage all period dates via Log Period */}
             {matchingPeriods.length > 0 ? (
               <div className="mt-4 space-y-2.5">
                 {matchingPeriods.map((period) => {
                   const durationDays = calculatePeriodDuration(period)
-                  const isConfirming = confirmingDeleteStart === period.startDate
 
                   return (
                     <div
                       key={period.startDate}
                       className="rounded-2xl border border-blush-200 bg-blush-50/70 p-3.5"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="blush">Logged Period</Badge>
-                            {!period.endDate && (
-                              <Badge variant="neutral">Ongoing</Badge>
-                            )}
-                          </div>
-                          <p className="text-xs font-medium text-ink">
-                            <span className="font-mono">{period.startDate}</span>
-                            {period.endDate ? (
-                              <>
-                                {' '}
-                                →{' '}
-                                <span className="font-mono">
-                                  {period.endDate}
-                                </span>
-                                {durationDays !== null && (
-                                  <span className="text-ink-secondary">
-                                    {' '}
-                                    ({durationDays}{' '}
-                                    {durationDays === 1 ? 'day' : 'days'})
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="text-ink-secondary">
-                                {' '}
-                                · End date not set yet
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="blush">Logged Period</Badge>
+                          {!period.endDate && (
+                            <Badge variant="neutral">Single day / ongoing</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs font-medium text-ink">
+                          <span className="font-mono">{period.startDate}</span>
+                          {period.endDate ? (
+                            <>
+                              {' '}
+                              →{' '}
+                              <span className="font-mono">
+                                {period.endDate}
                               </span>
-                            )}
-                          </p>
-                        </div>
-
-                        {!isConfirming && (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onEditPeriod(period)}
-                              aria-label={`Edit period starting ${period.startDate}`}
-                              className="min-h-[38px] rounded-full border border-border-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-secondary transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
-                            >
-                              Edit Period
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setConfirmingDeleteStart(period.startDate)
-                              }
-                              aria-label={`Delete period starting ${period.startDate}`}
-                              className="min-h-[38px] rounded-full border border-dusty-200 bg-surface px-3.5 py-1.5 text-xs font-medium text-burgundy-700 transition hover:bg-dusty-100"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        )}
+                              {durationDays !== null && (
+                                <span className="text-ink-secondary">
+                                  {' '}
+                                  ({durationDays}{' '}
+                                  {durationDays === 1 ? 'day' : 'days'})
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-ink-secondary">
+                              {' '}
+                              · End date not set
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-ink-muted">
+                          Dates add ya remove karne ke liye calendar ke{' '}
+                          <strong className="font-medium text-ink-secondary">
+                            Log Period
+                          </strong>{' '}
+                          button se tick update karo.
+                        </p>
                       </div>
-
-                      {isConfirming && (
-                        <div
-                          role="alertdialog"
-                          aria-label={`Confirm deletion of period starting ${period.startDate}`}
-                          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blush-300 bg-surface p-3"
-                        >
-                          <p className="text-xs text-ink-secondary">
-                            Delete period starting{' '}
-                            <strong className="font-semibold text-ink">
-                              {period.startDate}
-                            </strong>
-                            ?
-                          </p>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              ref={cancelDeleteRef}
-                              type="button"
-                              onClick={() => setConfirmingDeleteStart(null)}
-                              className="min-h-[38px] rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-muted"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleConfirmDelete(period.startDate)
-                              }
-                              className="min-h-[38px] rounded-lg bg-blush-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blush-700"
-                            >
-                              Confirm Delete
-                            </button>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )
                 })}
               </div>
             ) : (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-soft bg-canvas p-3.5">
+              <div className="mt-4 rounded-2xl border border-border-soft bg-canvas p-3.5">
                 <p className="text-xs text-ink-secondary">
                   {isFutureDate
-                    ? 'Future date — period start sirf today ya pehle ki dates ke liye log hota hai.'
-                    : 'Is date par koi period range logged nahi hai.'}
+                    ? 'Future date — period dates sirf today ya pehle ki dates ke liye log hote hain.'
+                    : 'Is date par koi period logged nahi hai. Update karne ke liye calendar ka Log Period button use karo.'}
                 </p>
-                {!isFutureDate && !selectionMode && (
-                  <button
-                    type="button"
-                    onClick={onStartLogPeriod}
-                    className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-burgundy-700 px-4 py-1.5 text-xs font-semibold text-surface transition hover:bg-burgundy-800"
-                  >
-                    <PlusIcon className="h-3.5 w-3.5" />
-                    <span>Log Period</span>
-                  </button>
-                )}
               </div>
             )}
 

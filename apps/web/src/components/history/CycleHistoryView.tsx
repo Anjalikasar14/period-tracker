@@ -6,8 +6,7 @@ import {
   isValidDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
-import { useMemo, useRef, useState } from 'react'
-import { useInlineConfirmFocus } from '../../hooks/useDialogFocus'
+import { useMemo, useState } from 'react'
 import type {
   CloseStartGroup,
   CycleSummary,
@@ -26,9 +25,6 @@ type CycleHistoryViewProps = {
   logsByDate: Record<DateString, DailyLogEntry>
   cycleSummary: CycleSummary
   onOpenLogPeriod: () => void
-  onEditRecord: (record: PeriodLogEntry) => void
-  onDeleteRecord: (startDate: DateString) => boolean
-  onMergeCloseGroup: (group: CloseStartGroup) => boolean
 }
 
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -126,20 +122,8 @@ export function CycleHistoryView({
   logsByDate,
   cycleSummary,
   onOpenLogPeriod,
-  onEditRecord,
-  onDeleteRecord,
-  onMergeCloseGroup,
 }: CycleHistoryViewProps) {
-  const [confirmingDeleteDate, setConfirmingDeleteDate] =
-    useState<DateString | null>(null)
   const [dismissedGroupKeys, setDismissedGroupKeys] = useState<string[]>([])
-  const cancelDeleteRef = useRef<HTMLButtonElement | null>(null)
-
-  useInlineConfirmFocus({
-    isOpen: confirmingDeleteDate !== null,
-    focusRef: cancelDeleteRef,
-    onCancel: () => setConfirmingDeleteDate(null),
-  })
 
   const sortedRecords = useMemo(
     () =>
@@ -164,11 +148,6 @@ export function CycleHistoryView({
       ),
     [cycleSummary.validPeriods, dismissedGroupKeys],
   )
-
-  function handleConfirmDelete(startDate: DateString) {
-    onDeleteRecord(startDate)
-    setConfirmingDeleteDate(null)
-  }
 
   if (sortedRecords.length === 0) {
     return (
@@ -264,30 +243,26 @@ export function CycleHistoryView({
                     {group.startDates.join(', ')}
                   </strong>
                   . Ye sirf ek review suggestion hai (medical rule ya automatic
-                  change nahi). Agar ye ek hi period hai, toh inhe combine kar
-                  sakti ho:{' '}
-                  <strong className="font-semibold text-ink">
-                    {group.suggestedStartDate} – {group.suggestedEndDate}
-                  </strong>
-                  .
+                  change nahi). Agar ye ek hi period hai, toh{' '}
+                  <strong className="font-semibold text-ink">Log Period</strong>{' '}
+                  se calendar par dates adjust kar sakti ho.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => onMergeCloseGroup(group)}
-                    className="min-h-[40px] rounded-xl bg-plum-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-plum-700"
+                    onClick={onOpenLogPeriod}
+                    className="min-h-[40px] rounded-full bg-sage-700 px-4 py-2 text-xs font-semibold text-surface transition hover:bg-sage-800"
                   >
-                    Combine these period entries ({group.suggestedStartDate} –{' '}
-                    {group.suggestedEndDate})
+                    Log Period
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       setDismissedGroupKeys((prev) => [...prev, key])
                     }
-                    className="min-h-[40px] rounded-xl border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                    className="min-h-[40px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
                   >
-                    Keep separate
+                    Dismiss
                   </button>
                 </div>
               </div>
@@ -322,7 +297,6 @@ export function CycleHistoryView({
             const durationDays = calculatePeriodDuration(record)
             const isLatest =
               cycleSummary.latestPeriodStartDate === record.startDate
-            const isConfirmingDelete = confirmingDeleteDate === record.startDate
             const dailyFlowSummary = summarizeLoggedDailyFlow(
               record,
               logsByDate,
@@ -333,139 +307,78 @@ export function CycleHistoryView({
                 key={record.startDate}
                 className="rounded-2xl border border-border-soft bg-canvas/80 p-4 transition hover:border-border-strong sm:p-5"
               >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-serif text-base font-medium text-burgundy-700">
-                        {formatEpisodeRange(record)}
-                      </p>
-                      {!record.endDate && (
-                        <Badge variant="blush">Ongoing</Badge>
-                      )}
-                      {record.legacyOverallFlow && (
-                        <Badge variant="neutral">
-                          Legacy overall:{' '}
-                          {FLOW_LABELS[record.legacyOverallFlow]}
-                        </Badge>
-                      )}
-                    </div>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-serif text-base font-medium text-burgundy-700">
+                      {formatEpisodeRange(record)}
+                    </p>
+                    {!record.endDate && (
+                      <Badge variant="blush">Single day / ongoing</Badge>
+                    )}
+                    {record.legacyOverallFlow && (
+                      <Badge variant="neutral">
+                        Legacy overall:{' '}
+                        {FLOW_LABELS[record.legacyOverallFlow]}
+                      </Badge>
+                    )}
+                  </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
-                      <span className="font-mono text-ink-muted">
-                        {record.startDate}
-                        {record.endDate ? ` → ${record.endDate}` : ''}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                    <span className="font-mono text-ink-muted">
+                      {record.startDate}
+                      {record.endDate ? ` → ${record.endDate}` : ''}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    {durationDays !== null ? (
+                      <span>
+                        Duration:{' '}
+                        <strong className="font-semibold text-ink">
+                          {durationDays} {durationDays === 1 ? 'day' : 'days'}
+                        </strong>
                       </span>
-                      <span aria-hidden="true">·</span>
-                      {durationDays !== null ? (
-                        <span>
-                          Duration:{' '}
-                          <strong className="font-semibold text-ink">
-                            {durationDays} {durationDays === 1 ? 'day' : 'days'}
-                          </strong>
-                        </span>
-                      ) : (
-                        <span>End date not set</span>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      {interval ? (
-                        <span>
-                          Cycle length:{' '}
-                          <strong className="font-semibold text-ink">
-                            {interval.lengthDays} days
-                          </strong>{' '}
-                          (until{' '}
-                          {SHORT_DATE_FORMATTER.format(
-                            new Date(parseDateToUtcMs(interval.nextStartDate)),
-                          )}
-                          )
-                        </span>
-                      ) : isLatest && cycleSummary.currentCycleDay !== null ? (
-                        <span>
-                          Current cycle ·{' '}
-                          <strong className="font-semibold text-ink">
-                            Day {cycleSummary.currentCycleDay}
-                          </strong>
-                        </span>
-                      ) : (
-                        <span>No next period logged yet</span>
-                      )}
-                    </div>
-
-                    <p className="text-xs text-ink-muted">
-                      {dailyFlowSummary.loggedDaysCount > 0 ? (
-                        <>
-                          Daily flow logged:{' '}
-                          <span className="font-medium text-ink-secondary">
-                            {dailyFlowSummary.parts.join(', ')}
-                          </span>
-                        </>
-                      ) : (
-                        <span>
-                          No daily flow logged yet — add it in Daily Check-in.
-                        </span>
-                      )}
-                    </p>
+                    ) : (
+                      <span>End date not set</span>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    {interval ? (
+                      <span>
+                        Cycle length:{' '}
+                        <strong className="font-semibold text-ink">
+                          {interval.lengthDays} days
+                        </strong>{' '}
+                        (until{' '}
+                        {SHORT_DATE_FORMATTER.format(
+                          new Date(parseDateToUtcMs(interval.nextStartDate)),
+                        )}
+                        )
+                      </span>
+                    ) : isLatest && cycleSummary.currentCycleDay !== null ? (
+                      <span>
+                        Current cycle ·{' '}
+                        <strong className="font-semibold text-ink">
+                          Day {cycleSummary.currentCycleDay}
+                        </strong>
+                      </span>
+                    ) : (
+                      <span>No next period logged yet</span>
+                    )}
                   </div>
 
-                  {!isConfirmingDelete && (
-                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmingDeleteDate(null)
-                          onEditRecord(record)
-                        }}
-                        aria-label={`Edit period starting ${record.startDate}`}
-                        className="min-h-[38px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
-                      >
-                        Edit Period
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingDeleteDate(record.startDate)}
-                        aria-label={`Delete period starting ${record.startDate}`}
-                        className="min-h-[38px] rounded-full border border-dusty-200 bg-dusty-50 px-4 py-2 text-xs font-medium text-burgundy-700 transition hover:bg-dusty-100"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-xs text-ink-muted">
+                    {dailyFlowSummary.loggedDaysCount > 0 ? (
+                      <>
+                        Daily flow logged:{' '}
+                        <span className="font-medium text-ink-secondary">
+                          {dailyFlowSummary.parts.join(', ')}
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        No daily flow logged yet — add it in Daily Check-in.
+                      </span>
+                    )}
+                  </p>
                 </div>
-
-                {isConfirmingDelete && (
-                  <div
-                    role="alertdialog"
-                    aria-label={`Confirm deletion of period starting ${record.startDate}`}
-                    className="mt-4 flex flex-col gap-3 rounded-2xl border border-blush-300 bg-blush-50/80 p-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <p className="text-xs leading-relaxed text-ink-secondary">
-                      Pakka period{' '}
-                      <strong className="font-semibold text-ink">
-                        {record.startDate}
-                        {record.endDate ? ` – ${record.endDate}` : ''}
-                      </strong>{' '}
-                      delete karna hai? Summary aur calendar apne aap update ho
-                      jayenge.
-                    </p>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        ref={cancelDeleteRef}
-                        type="button"
-                        onClick={() => setConfirmingDeleteDate(null)}
-                        className="min-h-[38px] rounded-xl border border-border-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleConfirmDelete(record.startDate)}
-                        className="min-h-[38px] rounded-xl bg-blush-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blush-700"
-                      >
-                        Confirm Delete
-                      </button>
-                    </div>
-                  </div>
-                )}
               </li>
             )
           })}
