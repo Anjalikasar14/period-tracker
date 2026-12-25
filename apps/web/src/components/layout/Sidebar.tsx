@@ -163,13 +163,13 @@ export function Sidebar({
   return (
     <>
       {/* Mobile sticky top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-start gap-2.5 border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 grid grid-cols-[40px_1fr_40px] items-center border-b border-border-soft bg-surface/92 px-4 py-3 backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={onToggleMobile}
           aria-label="Open navigation menu"
           aria-expanded={isMobileOpen}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-soft bg-surface text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
         >
           <MenuIcon className="h-5 w-5" />
         </button>
@@ -181,15 +181,17 @@ export function Sidebar({
             onCloseMobile()
           }}
           aria-label="Go to Period Tracker Dashboard"
-          className="flex items-center gap-2.5 rounded-xl text-left transition hover:opacity-85"
+          className="flex items-center justify-center gap-2.5 justify-self-center rounded-xl px-2 py-0.5 text-left transition hover:opacity-85"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush-100 text-blush-700">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blush-100 text-blush-700">
             <DropletIcon className="h-4 w-4" />
           </div>
-          <span className="font-serif text-base font-medium text-ink">
+          <span className="truncate font-serif text-base font-medium text-ink">
             Period Tracker
           </span>
         </button>
+
+        <div aria-hidden="true" className="h-10 w-10" />
       </header>
 
       {/* Mobile slide-over drawer */}
