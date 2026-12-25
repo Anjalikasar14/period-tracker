@@ -1,4 +1,8 @@
-import { compareDateStrings, isValidDateString } from '@period-tracker/shared'
+import {
+  calculateCycleSummary,
+  compareDateStrings,
+  isValidDateString,
+} from '@period-tracker/shared'
 import {
   FLOW_OPTIONS,
   MOOD_OPTIONS,
@@ -13,17 +17,22 @@ import {
   type DateString,
   type FlowLevel,
   type HeightPreference,
+  type ImportParseResult,
   type MoodOption,
   type PeriodFlowLevel,
   type PeriodLogEntry,
   type StorageError,
   type StorageWarning,
   type StoredTrackerData,
+  type TrackerExportEnvelope,
   type WeightPreference,
 } from '../types/tracker'
 
 export const TRACKER_STORAGE_KEY = 'period-tracker-data'
 export const MAX_DISPLAY_NAME_LENGTH = 40
+export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024 // 5 MB safety cap
+export const EXPORT_APP_IDENTIFIER = 'period-tracker' as const
+export const EXPORT_FORMAT_VERSION = 1 as const
 
 const VALID_FLOW_LEVELS = new Set<string>(FLOW_OPTIONS.map((o) => o.value))
 const VALID_PERIOD_FLOW_LEVELS = new Set<string>(
@@ -87,7 +96,9 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1
 }
 
-function sanitizeHeightPreference(raw: unknown): HeightPreference | null | 'invalid' {
+function sanitizeHeightPreference(
+  raw: unknown,
+): HeightPreference | null | 'invalid' {
   if (raw === null || raw === undefined) return null
   if (!isPlainObject(raw)) return 'invalid'
 
@@ -126,7 +137,9 @@ function sanitizeHeightPreference(raw: unknown): HeightPreference | null | 'inva
   return 'invalid'
 }
 
-function sanitizeWeightPreference(raw: unknown): WeightPreference | null | 'invalid' {
+function sanitizeWeightPreference(
+  raw: unknown,
+): WeightPreference | null | 'invalid' {
   if (raw === null || raw === undefined) return null
   if (!isPlainObject(raw)) return 'invalid'
 
@@ -155,6 +168,7 @@ function sanitizePeriodRecords(
   skippedCount: number
   adjustedEndDateCount: number
   migratedLegacyFlowCount: number
+  legacyFlowNoteCount: number
 } {
   if (!Array.isArray(raw)) {
     return {
@@ -162,6 +176,7 @@ function sanitizePeriodRecords(
       skippedCount: raw === undefined ? 0 : 1,
       adjustedEndDateCount: 0,
       migratedLegacyFlowCount: 0,
+      legacyFlowNoteCount: 0,
     }
   }
 
@@ -169,6 +184,7 @@ function sanitizePeriodRecords(
   let skippedCount = 0
   let adjustedEndDateCount = 0
   let migratedLegacyFlowCount = 0
+  let legacyFlowNoteCount = 0
 
   for (const item of raw) {
     if (!isPlainObject(item)) {
@@ -207,18 +223,23 @@ function sanitizePeriodRecords(
         ...cleanedEntry,
         legacyOverallFlow: item.legacyOverallFlow,
       }
+      legacyFlowNoteCount += 1
     } else if (fromLegacySchema && isValidPeriodFlowLevel(item.flow)) {
       cleanedEntry = {
         ...cleanedEntry,
         legacyOverallFlow: item.flow,
       }
       migratedLegacyFlowCount += 1
+      legacyFlowNoteCount += 1
     } else if (item.legacyOverallFlow !== undefined) {
       skippedCount += 1
     }
 
     if (byStartDate.has(startDate)) {
       skippedCount += 1
+      if (cleanedEntry.legacyOverallFlow) {
+        legacyFlowNoteCount -= 1
+      }
       continue
     }
 
@@ -234,6 +255,7 @@ function sanitizePeriodRecords(
     skippedCount,
     adjustedEndDateCount,
     migratedLegacyFlowCount,
+    legacyFlowNoteCount,
   }
 }
 
@@ -401,84 +423,40 @@ function sanitizeCyclePreferences(
   }
 }
 
-function classifyStorageError(error: unknown): StorageError {
-  if (
-    error instanceof DOMException &&
-    (error.name === 'QuotaExceededError' ||
-      error.name === 'NS_ERROR_DOM_QUOTA_REACHED')
-  ) {
-    return {
-      kind: 'quota-exceeded',
-      message:
-        'Browser storage is full. Changes are kept in memory for this session only and may not survive a refresh.',
+type ParsedPayloadResult =
+  | {
+      ok: true
+      sourceSchemaVersion: number
+      data: StoredTrackerData
+      skippedPeriodCount: number
+      adjustedEndDateCount: number
+      migratedLegacyFlowCount: number
+      legacyFlowNoteCount: number
+      skippedLogCount: number
+      invalidPreferenceCount: number
+      warningParts: string[]
+      warning: StorageWarning | null
     }
-  }
-
-  if (error instanceof DOMException && error.name === 'SecurityError') {
-    return {
-      kind: 'unavailable',
-      message:
-        'Browser storage is blocked in this browser session. Changes are kept in memory only and may not survive a refresh.',
+  | {
+      ok: false
+      kind: 'corrupted' | 'unsupported-version'
+      message: string
     }
-  }
-
-  return {
-    kind: 'unknown',
-    message:
-      'Changes could not be saved to browser storage. They are kept in memory for this session only and may not survive a refresh.',
-  }
-}
 
 /**
- * Loads, migrates (v1/v2/v3 -> v4), and validates locally stored tracker data.
- * Never fabricates daily flow entries from old overall flow values and never
- * logs personal tracking data to the console.
+ * Shared validation & migration core used by BOTH `loadTrackerData` and
+ * `parseImportedTrackerFile` so storage rules stay in one place.
  */
-export function loadTrackerData(todayDate: DateString): {
-  data: StoredTrackerData
-  warning: StorageWarning | null
-} {
-  let rawJson: string | null
-
-  try {
-    rawJson = window.localStorage.getItem(TRACKER_STORAGE_KEY)
-  } catch {
-    return {
-      data: createEmptyTrackerData(),
-      warning: {
-        kind: 'unavailable',
-        message:
-          'Browser storage is unavailable or blocked. Any entries you make will remain in memory only until you refresh.',
-      },
-    }
-  }
-
-  if (rawJson === null) {
-    return { data: createEmptyTrackerData(), warning: null }
-  }
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(rawJson)
-  } catch {
-    return {
-      data: createEmptyTrackerData(),
-      warning: {
-        kind: 'corrupted',
-        message:
-          'Saved browser data could not be read and was ignored so the app can start safely. Saving a new entry will overwrite it.',
-      },
-    }
-  }
-
+function parseAndValidateTrackerPayload(
+  parsed: unknown,
+  todayDate: DateString,
+): ParsedPayloadResult {
   if (!isPlainObject(parsed)) {
     return {
-      data: createEmptyTrackerData(),
-      warning: {
-        kind: 'corrupted',
-        message:
-          'Saved browser data had an unexpected format and was ignored so the app can start safely.',
-      },
+      ok: false,
+      kind: 'corrupted',
+      message:
+        'Saved browser data had an unexpected format and was ignored so the app can start safely.',
     }
   }
 
@@ -491,12 +469,10 @@ export function loadTrackerData(todayDate: DateString): {
     version !== TRACKER_STORAGE_SCHEMA_VERSION
   ) {
     return {
-      data: createEmptyTrackerData(),
-      warning: {
-        kind: 'unsupported-version',
-        message:
-          'Saved browser data uses an unsupported storage version and was not loaded. Nothing was overwritten automatically.',
-      },
+      ok: false,
+      kind: 'unsupported-version',
+      message:
+        'Saved browser data uses an unsupported storage version and was not loaded. Nothing was overwritten automatically.',
     }
   }
 
@@ -572,18 +548,282 @@ export function loadTrackerData(todayDate: DateString): {
   }
 
   return {
+    ok: true,
+    sourceSchemaVersion: version,
     data: {
       schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
       periodRecords: periodResult.periodRecords,
       logsByDate: logResult.logsByDate,
       cyclePreferences: preferencesResult.cyclePreferences,
     },
+    skippedPeriodCount: periodResult.skippedCount,
+    adjustedEndDateCount: periodResult.adjustedEndDateCount,
+    migratedLegacyFlowCount: periodResult.migratedLegacyFlowCount,
+    legacyFlowNoteCount: periodResult.legacyFlowNoteCount,
+    skippedLogCount: logResult.skippedCount,
+    invalidPreferenceCount: preferencesResult.invalidFieldCount,
+    warningParts,
     warning,
   }
 }
 
+function classifyStorageError(error: unknown): StorageError {
+  if (
+    error instanceof DOMException &&
+    (error.name === 'QuotaExceededError' ||
+      error.name === 'NS_ERROR_DOM_QUOTA_REACHED')
+  ) {
+    return {
+      kind: 'quota-exceeded',
+      message:
+        'Browser storage is full. Changes are kept in memory for this session only and may not survive a refresh.',
+    }
+  }
+
+  if (error instanceof DOMException && error.name === 'SecurityError') {
+    return {
+      kind: 'unavailable',
+      message:
+        'Browser storage is blocked in this browser session. Changes are kept in memory only and may not survive a refresh.',
+    }
+  }
+
+  return {
+    kind: 'unknown',
+    message:
+      'Changes could not be saved to browser storage. They are kept in memory for this session only and may not survive a refresh.',
+  }
+}
+
 /**
- * Persists tracker data (schema v3) to browser localStorage.
+ * Builds a complete, portable JSON export envelope containing every persisted
+ * field (including any read-only `legacyOverallFlow` notes).
+ */
+export function buildExportPayload(
+  data: StoredTrackerData,
+  exportedAtIso: string = new Date().toISOString(),
+): TrackerExportEnvelope {
+  return {
+    app: EXPORT_APP_IDENTIFIER,
+    formatVersion: EXPORT_FORMAT_VERSION,
+    exportedAt: exportedAtIso,
+    schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+    data: {
+      schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+      periodRecords: data.periodRecords.map((record) => ({ ...record })),
+      logsByDate: Object.fromEntries(
+        Object.entries(data.logsByDate).map(([date, entry]) => [
+          date,
+          {
+            flow: entry.flow,
+            mood: entry.mood,
+            symptoms: [...entry.symptoms],
+          },
+        ]),
+      ),
+      cyclePreferences: {
+        ...data.cyclePreferences,
+        height: data.cyclePreferences.height
+          ? { ...data.cyclePreferences.height }
+          : null,
+        weight: data.cyclePreferences.weight
+          ? { ...data.cyclePreferences.weight }
+          : null,
+      },
+    },
+  }
+}
+
+export function formatExportFilename(todayDate: DateString): string {
+  return `period-tracker-backup-${todayDate}.json`
+}
+
+/**
+ * Validates and previews a JSON backup file strictly using the same
+ * sanitization and migration logic as `loadTrackerData`.
+ * Accepts both the standard export envelope and raw `localStorage` payloads.
+ */
+export function parseImportedTrackerFile(
+  rawJson: string,
+  todayDate: DateString,
+): ImportParseResult {
+  if (rawJson.trim() === '') {
+    return {
+      ok: false,
+      message: 'Selected file is empty. Please choose a valid JSON backup.',
+    }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawJson)
+  } catch {
+    return {
+      ok: false,
+      message:
+        'Could not parse JSON file. Make sure you selected an unmodified Period Tracker backup.',
+    }
+  }
+
+  if (!isPlainObject(parsed)) {
+    return {
+      ok: false,
+      message:
+        'This file does not match the Period Tracker backup format.',
+    }
+  }
+
+  let payloadToValidate: unknown = parsed
+  let exportedAt: string | null = null
+
+  // Handle wrapped export envelope (preferred format).
+  if ('app' in parsed || 'data' in parsed) {
+    if (parsed.app !== EXPORT_APP_IDENTIFIER) {
+      return {
+        ok: false,
+        message:
+          'This JSON file is not a Period Tracker backup (missing or unexpected app identifier).',
+      }
+    }
+
+    if (
+      parsed.formatVersion !== undefined &&
+      parsed.formatVersion !== EXPORT_FORMAT_VERSION
+    ) {
+      return {
+        ok: false,
+        message:
+          'This backup uses an unsupported export format version and cannot be restored safely.',
+      }
+    }
+
+    if (!isPlainObject(parsed.data)) {
+      return {
+        ok: false,
+        message:
+          'This backup file is missing its data payload and cannot be restored.',
+      }
+    }
+
+    if (typeof parsed.exportedAt === 'string') {
+      const parsedTime = Date.parse(parsed.exportedAt)
+      if (!Number.isNaN(parsedTime)) {
+        exportedAt = parsed.exportedAt
+      }
+    }
+
+    payloadToValidate = parsed.data
+  }
+
+  const result = parseAndValidateTrackerPayload(payloadToValidate, todayDate)
+  if (!result.ok) {
+    return {
+      ok: false,
+      message:
+        result.kind === 'unsupported-version'
+          ? 'This backup uses an unsupported storage schema version and was not restored.'
+          : 'This backup file has an invalid structure and was not restored.',
+    }
+  }
+
+  const summary = calculateCycleSummary(result.data.periodRecords, todayDate)
+  const overlappingPairCount = summary.issues.overlappingPeriods.length
+
+  const warnings: string[] = [...result.warningParts]
+  if (result.migratedLegacyFlowCount > 0) {
+    warnings.push(
+      `${result.migratedLegacyFlowCount} older overall flow ${
+        result.migratedLegacyFlowCount === 1 ? 'value' : 'values'
+      } preserved as read-only notes (not converted to daily flow)`,
+    )
+  }
+  if (overlappingPairCount > 0) {
+    warnings.push(
+      `${overlappingPairCount} overlapping period ${
+        overlappingPairCount === 1 ? 'pair' : 'pairs'
+      } detected (preserved for review in Cycle History)`,
+    )
+  }
+
+  return {
+    ok: true,
+    preview: {
+      data: result.data,
+      sourceSchemaVersion: result.sourceSchemaVersion,
+      exportedAt,
+      warnings,
+      skippedPeriodCount: result.skippedPeriodCount,
+      adjustedEndDateCount: result.adjustedEndDateCount,
+      migratedLegacyFlowCount: result.migratedLegacyFlowCount,
+      legacyFlowNoteCount: result.legacyFlowNoteCount,
+      skippedLogCount: result.skippedLogCount,
+      invalidPreferenceCount: result.invalidPreferenceCount,
+      overlappingPairCount,
+    },
+  }
+}
+
+/**
+ * Loads, migrates (v1/v2/v3 -> v4), and validates locally stored tracker data.
+ * Never fabricates daily flow entries from old overall flow values and never
+ * logs personal tracking data to the console.
+ */
+export function loadTrackerData(todayDate: DateString): {
+  data: StoredTrackerData
+  warning: StorageWarning | null
+} {
+  let rawJson: string | null
+
+  try {
+    rawJson = window.localStorage.getItem(TRACKER_STORAGE_KEY)
+  } catch {
+    return {
+      data: createEmptyTrackerData(),
+      warning: {
+        kind: 'unavailable',
+        message:
+          'Browser storage is unavailable or blocked. Any entries you make will remain in memory only until you refresh.',
+      },
+    }
+  }
+
+  if (rawJson === null) {
+    return { data: createEmptyTrackerData(), warning: null }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawJson)
+  } catch {
+    return {
+      data: createEmptyTrackerData(),
+      warning: {
+        kind: 'corrupted',
+        message:
+          'Saved browser data could not be read and was ignored so the app can start safely. Saving a new entry will overwrite it.',
+      },
+    }
+  }
+
+  const result = parseAndValidateTrackerPayload(parsed, todayDate)
+  if (!result.ok) {
+    return {
+      data: createEmptyTrackerData(),
+      warning: {
+        kind: result.kind,
+        message: result.message,
+      },
+    }
+  }
+
+  return {
+    data: result.data,
+    warning: result.warning,
+  }
+}
+
+/**
+ * Persists tracker data (schema v4) to browser localStorage.
  * Never logs personal tracking records to the console.
  */
 export function saveTrackerData(

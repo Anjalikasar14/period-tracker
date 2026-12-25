@@ -1,0 +1,370 @@
+import { useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import {
+  MAX_IMPORT_FILE_BYTES,
+  buildExportPayload,
+  formatExportFilename,
+  parseImportedTrackerFile,
+} from '../../lib/storage'
+import type {
+  DateString,
+  ImportPreviewDetails,
+  StoredTrackerData,
+} from '../../types/tracker'
+import { Badge } from '../ui/Badge'
+import { Card } from '../ui/Card'
+import { CheckIcon, InfoIcon } from '../ui/Icons'
+
+type DataBackupCardProps = {
+  todayDate: DateString
+  currentData: StoredTrackerData
+  onImportData: (
+    nextData: StoredTrackerData,
+  ) => { ok: true } | { ok: false; message: string }
+}
+
+const EXPORT_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function summarizeProfileFields(data: StoredTrackerData): string[] {
+  const fields: string[] = []
+  const prefs = data.cyclePreferences
+  if (prefs.displayName) fields.push('Display name')
+  if (prefs.height) fields.push('Height')
+  if (prefs.weight) fields.push('Weight')
+  if (prefs.usualCycleLengthDays !== null) fields.push('Usual cycle length')
+  if (prefs.usualPeriodDurationDays !== null) {
+    fields.push('Usual period duration')
+  }
+  if (prefs.regularity) fields.push('Regularity')
+  return fields
+}
+
+export function DataBackupCard({
+  todayDate,
+  currentData,
+  onImportData,
+}: DataBackupCardProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
+  const [preview, setPreview] = useState<ImportPreviewDetails | null>(null)
+  const [statusMessage, setStatusMessage] = useState<{
+    kind: 'success' | 'error'
+    text: string
+  } | null>(null)
+
+  const currentPeriodCount = currentData.periodRecords.length
+  const currentCheckInCount = Object.keys(currentData.logsByDate).length
+
+  function handleExport() {
+    try {
+      const payload = buildExportPayload(currentData)
+      const json = JSON.stringify(payload, null, 2)
+      const blob = new Blob([json], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = formatExportFilename(todayDate)
+      document.body.appendChild(anchor)
+      anchor.click()
+      document.body.removeChild(anchor)
+      URL.revokeObjectURL(url)
+
+      setStatusMessage({
+        kind: 'success',
+        text: `Backup downloaded (${formatExportFilename(todayDate)}). Is file mein private personal info plain text mein hai — safe jagah rakhna.`,
+      })
+    } catch {
+      setStatusMessage({
+        kind: 'error',
+        text: 'Could not generate the backup file in this browser.',
+      })
+    }
+  }
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    // Reset input immediately so selecting the same file again still triggers onChange.
+    event.target.value = ''
+
+    if (!file) return
+
+    setStatusMessage(null)
+    setPreview(null)
+
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      setStatusMessage({
+        kind: 'error',
+        text: 'File is too large (max 5 MB). Please choose a Period Tracker JSON backup.',
+      })
+      return
+    }
+
+    const looksLikeJson =
+      file.type === 'application/json' ||
+      file.name.toLowerCase().endsWith('.json')
+
+    if (!looksLikeJson) {
+      setStatusMessage({
+        kind: 'error',
+        text: 'Please choose a .json backup file.',
+      })
+      return
+    }
+
+    let rawText: string
+    try {
+      rawText = await file.text()
+    } catch {
+      setStatusMessage({
+        kind: 'error',
+        text: 'Could not read the selected file. Please try again.',
+      })
+      return
+    }
+
+    const parsed = parseImportedTrackerFile(rawText, todayDate)
+    if (!parsed.ok) {
+      setStatusMessage({ kind: 'error', text: parsed.message })
+      return
+    }
+
+    setSelectedFileName(file.name)
+    setPreview(parsed.preview)
+  }
+
+  function handleCancelImport() {
+    setPreview(null)
+    setSelectedFileName(null)
+  }
+
+  function handleConfirmImport() {
+    if (!preview) return
+
+    const result = onImportData(preview.data)
+    if (!result.ok) {
+      setStatusMessage({ kind: 'error', text: result.message })
+      setPreview(null)
+      setSelectedFileName(null)
+      return
+    }
+
+    setPreview(null)
+    setSelectedFileName(null)
+    setStatusMessage({
+      kind: 'success',
+      text: 'Backup restored cleanly in this browser ♡ Saare screens update ho gaye hain.',
+    })
+  }
+
+  const previewPeriodCount = preview?.data.periodRecords.length ?? 0
+  const previewCheckInCount = preview
+    ? Object.keys(preview.data.logsByDate).length
+    : 0
+  const previewProfileFields = preview
+    ? summarizeProfileFields(preview.data)
+    : []
+
+  const formattedExportedAt =
+    preview?.exportedAt !== null && preview?.exportedAt !== undefined
+      ? EXPORT_TIMESTAMP_FORMATTER.format(new Date(preview.exportedAt))
+      : null
+
+  return (
+    <Card className="p-5 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-serif text-xl font-medium tracking-tight text-ink">
+            Export &amp; Restore Backup
+          </h2>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Download a portable JSON copy of your periods, daily check-ins, and
+            profile — ya pehle ki backup file restore karo.
+          </p>
+        </div>
+        <Badge variant="neutral">Browser-local only</Badge>
+      </div>
+
+      {/* Explicit private backup file notice */}
+      <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-lavender-200 bg-lavender-50/70 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
+        <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
+        <p>
+          <strong>Private file disclosure:</strong> Exported JSON backups
+          contain private personal information (periods, daily flow, moods,
+          symptoms, and profile details) in plain unencrypted text. Kisi server
+          par upload nahi hota — file ko safe device/folder mein store karo.
+        </p>
+      </div>
+
+      {/* Actions */}
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={handleExport}
+          className="min-h-[44px] rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
+        >
+          Export JSON Backup
+        </button>
+
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="min-h-[44px] rounded-2xl border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink transition hover:border-lavender-300 hover:bg-lavender-50 hover:text-plum-700"
+        >
+          Import JSON Backup
+        </button>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleFileChange}
+          className="sr-only"
+          aria-label="Choose Period Tracker JSON backup file"
+        />
+      </div>
+
+      {/* Status feedback */}
+      {statusMessage && (
+        <div
+          role={statusMessage.kind === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`mt-4 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed sm:text-sm ${
+            statusMessage.kind === 'success'
+              ? 'border-blush-200 bg-blush-50 text-blush-700'
+              : 'border-blush-400 bg-blush-100/70 text-blush-700'
+          }`}
+        >
+          {statusMessage.kind === 'success' ? (
+            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
+          ) : (
+            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
+          )}
+          <p>{statusMessage.text}</p>
+        </div>
+      )}
+
+      {/* Explicit preview & replace confirmation (never silently overwrites) */}
+      {preview && (
+        <div
+          role="alertdialog"
+          aria-labelledby="import-preview-title"
+          className="mt-5 space-y-4 rounded-2xl border border-lavender-300 bg-lavender-50/75 p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3
+                id="import-preview-title"
+                className="font-serif text-lg font-medium text-ink"
+              >
+                Review backup before restoring
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {selectedFileName ?? 'Selected backup'}
+                {formattedExportedAt
+                  ? ` · Exported ${formattedExportedAt}`
+                  : ''}
+                {` · Schema v${preview.sourceSchemaVersion}`}
+              </p>
+            </div>
+            <Badge variant="lavender">Preview only</Badge>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border-soft bg-surface p-3.5 text-xs">
+              <p className="font-semibold tracking-wider text-ink-muted uppercase">
+                Current Data (will be replaced)
+              </p>
+              <p className="mt-1.5 text-ink">
+                <strong className="font-semibold tabular-nums">
+                  {currentPeriodCount}
+                </strong>{' '}
+                {currentPeriodCount === 1 ? 'period' : 'periods'} ·{' '}
+                <strong className="font-semibold tabular-nums">
+                  {currentCheckInCount}
+                </strong>{' '}
+                daily {currentCheckInCount === 1 ? 'check-in' : 'check-ins'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-lavender-300 bg-surface p-3.5 text-xs">
+              <p className="font-semibold tracking-wider text-plum-700 uppercase">
+                Backup File (will restore)
+              </p>
+              <p className="mt-1.5 text-ink">
+                <strong className="font-semibold tabular-nums">
+                  {previewPeriodCount}
+                </strong>{' '}
+                {previewPeriodCount === 1 ? 'period' : 'periods'} ·{' '}
+                <strong className="font-semibold tabular-nums">
+                  {previewCheckInCount}
+                </strong>{' '}
+                daily {previewCheckInCount === 1 ? 'check-in' : 'check-ins'}
+              </p>
+              <p className="mt-1 text-ink-muted">
+                Profile fields:{' '}
+                {previewProfileFields.length > 0
+                  ? previewProfileFields.join(', ')
+                  : 'None set'}
+              </p>
+            </div>
+          </div>
+
+          {preview.legacyFlowNoteCount > 0 && (
+            <p className="text-xs text-ink-secondary">
+              Includes{' '}
+              <strong className="font-semibold text-ink">
+                {preview.legacyFlowNoteCount}
+              </strong>{' '}
+              read-only legacy overall flow{' '}
+              {preview.legacyFlowNoteCount === 1 ? 'note' : 'notes'} (preserved
+              intact, never converted to daily flow entries).
+            </p>
+          )}
+
+          {preview.warnings.length > 0 && (
+            <div className="rounded-xl border border-blush-300 bg-blush-50 px-3.5 py-2.5 text-xs text-blush-700">
+              <p className="font-semibold">
+                Validation notes (skipped or adjusted during check):
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {preview.warnings.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="text-xs leading-relaxed text-ink-secondary">
+            Restore karne par current browser data poori tarah is backup se{' '}
+            <strong>replace</strong> ho jayega (merge nahi hoga). Ye action undo
+            nahi hoga.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={handleCancelImport}
+              className="min-h-[42px] rounded-2xl border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmImport}
+              className="min-h-[42px] rounded-2xl bg-plum-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-plum-700"
+            >
+              Replace Current Data &amp; Restore
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}

@@ -72,8 +72,15 @@ export function PrivacySettingsCard({
               origin scripts ka access ho, woh inhe padh sakta hai.
             </p>
             <p className="text-xs leading-relaxed">
-              <strong>No tracking data leaves your device:</strong> Koi external
-              server, analytics script, ya console logging use nahi hoti.
+              <strong>No server sync right now:</strong> Koi cloud account,
+              external server, analytics script, ya console logging use nahi
+              hoti. Data sirf isi browser mein rehta hai.
+            </p>
+            <p className="text-xs leading-relaxed">
+              <strong>Clearing browser data or switching devices:</strong> Agar
+              browser site data clear karo, incognito band karo, ya doosra
+              browser/phone use karo, toh yaha ka data waha nahi dikhega. Safe
+              backup ke liye upar se JSON export download kar sakti ho.
             </p>
             <p className="text-xs leading-relaxed">
               <strong>External font requests:</strong> Typography ke liye{' '}
@@ -147,10 +154,17 @@ export function PrivacySettingsCard({
               Pakka saara data erase karna hai?
             </p>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Tumhari <strong>profile (name, height, weight)</strong>,{' '}
-              <strong>period records</strong>, aur{' '}
-              <strong>symptom history</strong> is browser se permanently delete
-              ho jayenge.
+              Tumhari <strong>profile (name, height, weight, preferences)</strong>
+              ,{' '}
+              <strong>
+                {periodCount} {periodCount === 1 ? 'period' : 'periods'}
+              </strong>
+              , aur{' '}
+              <strong>
+                {symptomLogCount} daily{' '}
+                {symptomLogCount === 1 ? 'check-in' : 'check-ins'}
+              </strong>{' '}
+              is browser se permanently delete ho jayenge. Ye undo nahi hoga.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">

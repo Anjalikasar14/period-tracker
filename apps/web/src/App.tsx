@@ -18,6 +18,7 @@ import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
 import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
+import { DataBackupCard } from './components/settings/DataBackupCard'
 import { MyProfileCard } from './components/settings/MyProfileCard'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
@@ -44,6 +45,7 @@ import {
   type PeriodLogEntry,
   type StorageError,
   type StorageWarning,
+  type StoredTrackerData,
 } from './types/tracker'
 
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -611,6 +613,32 @@ function App() {
     return persistSnapshot(periodRecords, nextLogsByDate, cyclePreferences)
   }
 
+  function handleImportData(
+    nextData: StoredTrackerData,
+  ): { ok: true } | { ok: false; message: string } {
+    // Write to storage FIRST so existing in-memory & stored data stay intact if write fails.
+    const result = saveTrackerData(nextData)
+    if (!result.ok) {
+      setStorageError(result.error)
+      return {
+        ok: false,
+        message:
+          'Could not save imported backup to browser storage (storage may be blocked or full). Your existing data was left untouched.',
+      }
+    }
+
+    setPeriodRecords(nextData.periodRecords)
+    setLogsByDate(nextData.logsByDate)
+    setCyclePreferences(nextData.cyclePreferences)
+    setSavedNotice(null)
+    setStorageWarning(null)
+    setStorageError(null)
+    setLoggerResetKey((count) => count + 1)
+    setProfileResetKey((count) => count + 1)
+
+    return { ok: true }
+  }
+
   function handleClearAllData():
     | { ok: true }
     | { ok: false; message: string } {
@@ -887,11 +915,23 @@ function App() {
               onSavePreferences={handleSaveProfilePreferences}
             />
           ) : activeNav === 'settings' ? (
-            <PrivacySettingsCard
-              periodCount={periodRecords.length}
-              symptomLogCount={Object.keys(logsByDate).length}
-              onClearAllData={handleClearAllData}
-            />
+            <div className="space-y-6">
+              <DataBackupCard
+                todayDate={todayDate}
+                currentData={{
+                  schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+                  periodRecords,
+                  logsByDate,
+                  cyclePreferences,
+                }}
+                onImportData={handleImportData}
+              />
+              <PrivacySettingsCard
+                periodCount={periodRecords.length}
+                symptomLogCount={Object.keys(logsByDate).length}
+                onClearAllData={handleClearAllData}
+              />
+            </div>
           ) : (
             <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-lavender-50/40 to-blush-50/40 p-8 text-center sm:p-12">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender-100 text-plum-700">

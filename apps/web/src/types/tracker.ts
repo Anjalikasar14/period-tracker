@@ -160,3 +160,29 @@ export type StorageError = {
   kind: 'quota-exceeded' | 'unavailable' | 'unknown'
   message: string
 }
+
+export type TrackerExportEnvelope = {
+  app: 'period-tracker'
+  formatVersion: 1
+  exportedAt: string
+  schemaVersion: typeof TRACKER_STORAGE_SCHEMA_VERSION
+  data: StoredTrackerData
+}
+
+export type ImportPreviewDetails = {
+  data: StoredTrackerData
+  sourceSchemaVersion: number
+  exportedAt: string | null
+  warnings: string[]
+  skippedPeriodCount: number
+  adjustedEndDateCount: number
+  migratedLegacyFlowCount: number
+  legacyFlowNoteCount: number
+  skippedLogCount: number
+  invalidPreferenceCount: number
+  overlappingPairCount: number
+}
+
+export type ImportParseResult =
+  | { ok: true; preview: ImportPreviewDetails }
+  | { ok: false; message: string }
