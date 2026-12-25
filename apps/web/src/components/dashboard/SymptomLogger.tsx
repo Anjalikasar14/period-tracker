@@ -9,16 +9,16 @@ import type {
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
-import { CheckIcon } from '../ui/Icons'
+import { CheckIcon, InfoIcon } from '../ui/Icons'
 
 type SymptomLoggerProps = {
   selectedDate: DateString
-}
-
-const EMPTY_LOG: DailyLogEntry = {
-  flow: 'none',
-  mood: null,
-  symptoms: [],
+  currentLog: DailyLogEntry
+  onUpdateLog: (
+    date: DateString,
+    updater: (prev: DailyLogEntry) => DailyLogEntry,
+  ) => boolean
+  onConfirmSave: (date: DateString) => boolean
 }
 
 const DISPLAY_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -28,39 +28,34 @@ const DISPLAY_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 })
 
-export function SymptomLogger({ selectedDate }: SymptomLoggerProps) {
-  // Initialized empty; keyed strictly by canonical YYYY-MM-DD and separate from LogPeriodModal.
-  const [logsByDate, setLogsByDate] = useState<Record<DateString, DailyLogEntry>>(
-    {},
-  )
-  const [lastSavedDate, setLastSavedDate] = useState<DateString | null>(null)
+type SaveStatus = {
+  date: DateString
+  persisted: boolean
+}
 
-  const currentLog = logsByDate[selectedDate] ?? EMPTY_LOG
-
-  function updateCurrentLog(updater: (prev: DailyLogEntry) => DailyLogEntry) {
-    setLastSavedDate(null)
-    setLogsByDate((prevLogs) => {
-      const existing = prevLogs[selectedDate] ?? EMPTY_LOG
-      return {
-        ...prevLogs,
-        [selectedDate]: updater(existing),
-      }
-    })
-  }
+export function SymptomLogger({
+  selectedDate,
+  currentLog,
+  onUpdateLog,
+  onConfirmSave,
+}: SymptomLoggerProps) {
+  const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null)
 
   function handleFlowChange(flow: FlowLevel) {
-    updateCurrentLog((entry) => ({ ...entry, flow }))
+    const persisted = onUpdateLog(selectedDate, (entry) => ({ ...entry, flow }))
+    setSaveStatus(persisted ? null : { date: selectedDate, persisted: false })
   }
 
   function handleMoodChange(mood: MoodOption) {
-    updateCurrentLog((entry) => ({
+    const persisted = onUpdateLog(selectedDate, (entry) => ({
       ...entry,
       mood: entry.mood === mood ? null : mood,
     }))
+    setSaveStatus(persisted ? null : { date: selectedDate, persisted: false })
   }
 
   function handleToggleSymptom(symptomId: string) {
-    updateCurrentLog((entry) => {
+    const persisted = onUpdateLog(selectedDate, (entry) => {
       const alreadySelected = entry.symptoms.includes(symptomId)
       const nextSymptoms = alreadySelected
         ? entry.symptoms.filter((id) => id !== symptomId)
@@ -68,16 +63,18 @@ export function SymptomLogger({ selectedDate }: SymptomLoggerProps) {
 
       return { ...entry, symptoms: nextSymptoms }
     })
+    setSaveStatus(persisted ? null : { date: selectedDate, persisted: false })
   }
 
   function handleSave() {
-    setLastSavedDate(selectedDate)
+    const persisted = onConfirmSave(selectedDate)
+    setSaveStatus({ date: selectedDate, persisted })
   }
 
   const displayDate = DISPLAY_DATE_FORMATTER.format(
     new Date(parseDateToUtcMs(selectedDate)),
   )
-  const isSavedForSelectedDate = lastSavedDate === selectedDate
+  const activeStatus = saveStatus?.date === selectedDate ? saveStatus : null
 
   return (
     <Card className="flex h-full flex-col p-6">
@@ -90,7 +87,7 @@ export function SymptomLogger({ selectedDate }: SymptomLoggerProps) {
             Check-in for <span className="font-medium text-ink">{displayDate}</span>
           </p>
         </div>
-        <Badge variant="blush">Local only</Badge>
+        <Badge variant="blush">Browser local</Badge>
       </div>
 
       {/* Flow section */}
@@ -186,17 +183,22 @@ export function SymptomLogger({ selectedDate }: SymptomLoggerProps) {
           onClick={handleSave}
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3 text-sm font-medium text-white transition hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blush-500"
         >
-          {isSavedForSelectedDate ? (
+          {activeStatus?.persisted ? (
             <>
               <CheckIcon className="h-4 w-4 text-blush-200" />
-              <span>Saved for {displayDate} (preview)</span>
+              <span>Saved locally for {displayDate}</span>
+            </>
+          ) : activeStatus && !activeStatus.persisted ? (
+            <>
+              <InfoIcon className="h-4 w-4 text-lavender-200" />
+              <span>Memory only — storage unavailable</span>
             </>
           ) : (
             <span>Save Daily Check-in</span>
           )}
         </button>
         <p className="mt-2.5 text-center text-[11px] text-ink-muted">
-          Stored in React memory only — resets on page refresh.
+          Stored unencrypted in this browser&apos;s localStorage.
         </p>
       </div>
     </Card>

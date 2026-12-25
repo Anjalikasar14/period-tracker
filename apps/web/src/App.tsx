@@ -12,16 +12,26 @@ import { PeriodCalendar } from './components/dashboard/PeriodCalendar'
 import { SymptomLogger } from './components/dashboard/SymptomLogger'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
+import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
 import { Card } from './components/ui/Card'
-import { CheckIcon } from './components/ui/Icons'
+import { CheckIcon, InfoIcon } from './components/ui/Icons'
 import { NAV_ITEMS, SAMPLE_PROFILE_NAME } from './data/mockData'
-import type {
-  CalendarMonth,
-  DateString,
-  EstimatedWindow,
-  NavId,
-  PeriodLogEntry,
+import {
+  clearTrackerData,
+  loadTrackerData,
+  saveTrackerData,
+} from './lib/storage'
+import {
+  TRACKER_STORAGE_SCHEMA_VERSION,
+  type CalendarMonth,
+  type DailyLogEntry,
+  type DateString,
+  type EstimatedWindow,
+  type NavId,
+  type PeriodLogEntry,
+  type StorageError,
+  type StorageWarning,
 } from './types/tracker'
 
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -31,6 +41,12 @@ const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   timeZone: 'UTC',
 })
+
+const EMPTY_DAILY_LOG: DailyLogEntry = {
+  flow: 'none',
+  mood: null,
+  symptoms: [],
+}
 
 function getCalendarMonthFromDate(date: DateString): CalendarMonth {
   const parsed = new Date(parseDateToUtcMs(date))
@@ -55,6 +71,8 @@ type SavedPeriodNotice = {
 
 function App() {
   const [todayDate] = useState<DateString>(() => getTodayDateString())
+  const [initialLoad] = useState(() => loadTrackerData(todayDate))
+
   const [activeNav, setActiveNav] = useState<NavId>('dashboard')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [visibleMonth, setVisibleMonth] = useState<CalendarMonth>(() =>
@@ -63,8 +81,19 @@ function App() {
   const [selectedDate, setSelectedDate] = useState<DateString>(todayDate)
   const [isLogPeriodOpen, setIsLogPeriodOpen] = useState(false)
 
-  // Single source of truth for period records in this session (in-memory only).
-  const [periodRecords, setPeriodRecords] = useState<PeriodLogEntry[]>([])
+  // Persisted locally via src/lib/storage.ts (single source of truth).
+  const [periodRecords, setPeriodRecords] = useState<PeriodLogEntry[]>(
+    initialLoad.data.periodRecords,
+  )
+  const [logsByDate, setLogsByDate] = useState<
+    Record<DateString, DailyLogEntry>
+  >(initialLoad.data.logsByDate)
+  const [loggerResetKey, setLoggerResetKey] = useState(0)
+
+  const [storageWarning, setStorageWarning] = useState<StorageWarning | null>(
+    initialLoad.warning,
+  )
+  const [storageError, setStorageError] = useState<StorageError | null>(null)
   const [savedNotice, setSavedNotice] = useState<SavedPeriodNotice | null>(null)
 
   const cycleSummary = useMemo(
@@ -96,34 +125,119 @@ function App() {
   const activeNavLabel =
     NAV_ITEMS.find((item) => item.id === activeNav)?.label ?? 'Dashboard'
 
-  function handleSavePeriod(entry: PeriodLogEntry) {
+  const currentDailyLog = logsByDate[selectedDate] ?? EMPTY_DAILY_LOG
+
+  function persistSnapshot(
+    nextPeriodRecords: PeriodLogEntry[],
+    nextLogsByDate: Record<DateString, DailyLogEntry>,
+  ): boolean {
+    const result = saveTrackerData({
+      schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+      periodRecords: nextPeriodRecords,
+      logsByDate: nextLogsByDate,
+    })
+
+    if (result.ok) {
+      setStorageError(null)
+      return true
+    }
+
+    setStorageError(result.error)
+    return false
+  }
+
+  function handleSavePeriod(entry: PeriodLogEntry): boolean {
     // Defensive guard matching modal validation: reject invalid or future dates.
     if (
       !isValidDateString(entry.startDate) ||
       compareDateStrings(entry.startDate, todayDate) > 0
     ) {
-      return
+      return false
     }
 
-    const updatedExisting = periodRecords.some(
+    const existingIndex = periodRecords.findIndex(
       (record) => record.startDate === entry.startDate,
     )
+    const updatedExisting = existingIndex !== -1
 
-    setPeriodRecords((prevRecords) => {
-      const existingIndex = prevRecords.findIndex(
-        (record) => record.startDate === entry.startDate,
-      )
+    const nextPeriodRecords = updatedExisting
+      ? periodRecords.map((record, index) =>
+          index === existingIndex ? entry : record,
+        )
+      : [...periodRecords, entry]
 
-      if (existingIndex === -1) {
-        return [...prevRecords, entry]
+    // Keep current in-memory session functional even if storage fails.
+    setPeriodRecords(nextPeriodRecords)
+    const persisted = persistSnapshot(nextPeriodRecords, logsByDate)
+
+    // Never show a successful-save banner when persistence failed.
+    if (persisted) {
+      setSavedNotice({ entry, updatedExisting })
+    } else {
+      setSavedNotice(null)
+    }
+
+    return persisted
+  }
+
+  function handleUpdateDailyLog(
+    date: DateString,
+    updater: (prev: DailyLogEntry) => DailyLogEntry,
+  ): boolean {
+    const existing = logsByDate[date] ?? EMPTY_DAILY_LOG
+    const nextEntry = updater(existing)
+    const isEmpty =
+      nextEntry.flow === 'none' &&
+      nextEntry.mood === null &&
+      nextEntry.symptoms.length === 0
+
+    const nextLogsByDate = { ...logsByDate }
+    if (isEmpty) {
+      delete nextLogsByDate[date]
+    } else {
+      nextLogsByDate[date] = nextEntry
+    }
+
+    setLogsByDate(nextLogsByDate)
+    return persistSnapshot(periodRecords, nextLogsByDate)
+  }
+
+  function handleConfirmDailyLogSave(date: DateString): boolean {
+    const current = logsByDate[date] ?? EMPTY_DAILY_LOG
+    const isEmpty =
+      current.flow === 'none' &&
+      current.mood === null &&
+      current.symptoms.length === 0
+
+    const nextLogsByDate = isEmpty
+      ? { ...logsByDate }
+      : { ...logsByDate, [date]: current }
+
+    return persistSnapshot(periodRecords, nextLogsByDate)
+  }
+
+  function handleClearAllData():
+    | { ok: true }
+    | { ok: false; message: string } {
+    const result = clearTrackerData()
+
+    if (!result.ok) {
+      setStorageError(result.error)
+      return {
+        ok: false,
+        message:
+          'Could not erase data from browser storage (storage may be blocked). Your current session data was left intact.',
       }
+    }
 
-      return prevRecords.map((record, index) =>
-        index === existingIndex ? entry : record,
-      )
-    })
+    setPeriodRecords([])
+    setLogsByDate({})
+    setSavedNotice(null)
+    setStorageWarning(null)
+    setStorageError(null)
+    setLoggerResetKey((count) => count + 1)
 
-    setSavedNotice({ entry, updatedExisting })
+    return { ok: true }
   }
 
   return (
@@ -144,15 +258,55 @@ function App() {
             onOpenLogPeriod={() => setIsLogPeriodOpen(true)}
           />
 
-          {/* Shows feedback after saving in the Log Period modal */}
+          {/* Restoration warning for corrupted, unsupported, or skipped stored records */}
+          {storageWarning && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-lavender-300 bg-lavender-50 px-4 py-3 text-sm text-lavender-700"
+            >
+              <div className="flex items-start gap-2.5">
+                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-lavender-600" />
+                <span>{storageWarning.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStorageWarning(null)}
+                className="text-xs font-medium text-lavender-700 underline-offset-2 hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Persistence failure warning (blocked storage or quota exceeded) */}
+          {storageError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-blush-300 bg-blush-100/70 px-4 py-3 text-sm text-blush-700"
+            >
+              <div className="flex items-start gap-2.5">
+                <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
+                <span>{storageError.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStorageError(null)}
+                className="text-xs font-medium text-blush-700 underline-offset-2 hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Shows feedback only when saving in the Log Period modal persisted to localStorage */}
           {savedNotice && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blush-200/80 bg-blush-50 px-4 py-3 text-sm text-blush-700">
               <div className="flex items-center gap-2.5">
                 <CheckIcon className="h-4 w-4 shrink-0 text-blush-600" />
                 <span>
                   {savedNotice.updatedExisting
-                    ? 'Updated existing period record:'
-                    : 'Period record added (in memory):'}{' '}
+                    ? 'Updated period record in this browser:'
+                    : 'Saved period record in this browser:'}{' '}
                   <strong className="font-semibold">
                     {savedNotice.entry.startDate}
                   </strong>{' '}
@@ -191,10 +345,22 @@ function App() {
                 </div>
 
                 <div className="xl:col-span-5">
-                  <SymptomLogger selectedDate={selectedDate} />
+                  <SymptomLogger
+                    key={loggerResetKey}
+                    selectedDate={selectedDate}
+                    currentLog={currentDailyLog}
+                    onUpdateLog={handleUpdateDailyLog}
+                    onConfirmSave={handleConfirmDailyLogSave}
+                  />
                 </div>
               </div>
             </div>
+          ) : activeNav === 'settings' ? (
+            <PrivacySettingsCard
+              periodCount={periodRecords.length}
+              symptomLogCount={Object.keys(logsByDate).length}
+              onClearAllData={handleClearAllData}
+            />
           ) : (
             <Card className="p-8 text-center sm:p-12">
               <Badge variant="lavender">Coming Soon</Badge>

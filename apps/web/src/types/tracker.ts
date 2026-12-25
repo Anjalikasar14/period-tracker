@@ -73,3 +73,21 @@ export type DailyLogEntry = {
 export type PeriodLogEntry = PeriodRecord & {
   flow: PeriodFlowLevel
 }
+
+export const TRACKER_STORAGE_SCHEMA_VERSION = 1 as const
+
+export type StoredTrackerData = {
+  schemaVersion: typeof TRACKER_STORAGE_SCHEMA_VERSION
+  periodRecords: PeriodLogEntry[]
+  logsByDate: Record<DateString, DailyLogEntry>
+}
+
+export type StorageWarning = {
+  kind: 'corrupted' | 'unsupported-version' | 'partial-invalid' | 'unavailable'
+  message: string
+}
+
+export type StorageError = {
+  kind: 'quota-exceeded' | 'unavailable' | 'unknown'
+  message: string
+}

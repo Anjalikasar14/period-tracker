@@ -107,12 +107,21 @@ function SidebarContent({
 
       <div className="rounded-2xl border border-lavender-200/70 bg-lavender-50/80 p-4">
         <p className="text-xs font-semibold text-lavender-700">
-          In-Memory Mode
+          Local Browser Storage
         </p>
         <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-          Stored in React memory only. Refreshing clears entries until
-          persistence is added.
+          Stored unencrypted in this browser only. Never sent to a server.
         </p>
+        <button
+          type="button"
+          onClick={() => {
+            onSelectNav('settings')
+            onCloseMobile()
+          }}
+          className="mt-2.5 text-xs font-medium text-lavender-700 underline-offset-2 hover:underline"
+        >
+          Manage local data
+        </button>
       </div>
     </div>
   )

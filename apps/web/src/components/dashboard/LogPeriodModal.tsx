@@ -7,14 +7,16 @@ import type {
   PeriodFlowLevel,
   PeriodLogEntry,
 } from '../../types/tracker'
-import { CheckIcon, CloseIcon, DropletIcon } from '../ui/Icons'
+import { CheckIcon, CloseIcon, DropletIcon, InfoIcon } from '../ui/Icons'
 
 type LogPeriodModalProps = {
   defaultDate: DateString
   todayDate: DateString
   onClose: () => void
-  onSave: (entry: PeriodLogEntry) => void
+  onSave: (entry: PeriodLogEntry) => boolean
 }
+
+type SaveOutcome = 'none' | 'persisted' | 'memory-only'
 
 export function LogPeriodModal({
   defaultDate,
@@ -29,7 +31,7 @@ export function LogPeriodModal({
   const [startDate, setStartDate] = useState<DateString>(initialDate)
   const [flow, setFlow] = useState<PeriodFlowLevel>('medium')
   const [validationError, setValidationError] = useState<string | null>(null)
-  const [isSaved, setIsSaved] = useState(false)
+  const [saveOutcome, setSaveOutcome] = useState<SaveOutcome>('none')
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -62,8 +64,8 @@ export function LogPeriodModal({
       return
     }
 
-    onSave({ startDate, flow })
-    setIsSaved(true)
+    const persisted = onSave({ startDate, flow })
+    setSaveOutcome(persisted ? 'persisted' : 'memory-only')
   }
 
   return (
@@ -96,7 +98,7 @@ export function LogPeriodModal({
                 Log Period
               </h2>
               <p className="text-xs text-ink-muted">
-                Stored in React memory only for this session
+                Saved in this browser&apos;s local storage (unencrypted)
               </p>
             </div>
           </div>
@@ -111,14 +113,14 @@ export function LogPeriodModal({
           </button>
         </div>
 
-        {isSaved ? (
+        {saveOutcome === 'persisted' ? (
           <div className="mt-6 space-y-5 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blush-100 text-blush-600">
               <CheckIcon className="h-6 w-6" />
             </div>
             <div>
               <p className="text-base font-semibold text-ink">
-                Period log saved locally
+                Period log saved in this browser
               </p>
               <p className="mt-1 text-sm text-ink-secondary">
                 Start date <span className="font-medium text-ink">{startDate}</span>{' '}
@@ -131,6 +133,29 @@ export function LogPeriodModal({
               className="w-full rounded-2xl bg-blush-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blush-600"
             >
               Done
+            </button>
+          </div>
+        ) : saveOutcome === 'memory-only' ? (
+          <div className="mt-6 space-y-5 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lavender-100 text-lavender-700">
+              <InfoIcon className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-base font-semibold text-ink">
+                Not saved to browser storage
+              </p>
+              <p className="mt-1 text-sm text-ink-secondary">
+                Start date <span className="font-medium text-ink">{startDate}</span>{' '}
+                ({flow} flow) is active in memory for this session only and may
+                not survive a refresh.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-2xl bg-ink px-4 py-3 text-sm font-semibold text-white transition hover:bg-ink/90"
+            >
+              Close
             </button>
           </div>
         ) : (

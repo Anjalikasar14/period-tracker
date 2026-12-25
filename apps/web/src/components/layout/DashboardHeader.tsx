@@ -17,7 +17,7 @@ export function DashboardHeader({
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
           <p className="text-sm font-medium text-ink-muted">{dateLabel}</p>
-          <Badge variant="lavender">In-Memory Preview</Badge>
+          <Badge variant="lavender">Local Storage · Unencrypted</Badge>
         </div>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           Welcome back, {userName}
