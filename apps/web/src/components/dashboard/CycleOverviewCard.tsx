@@ -214,7 +214,7 @@ export function CycleOverviewCard({ summary }: CycleOverviewCardProps) {
 
           <div className="rounded-2xl border border-border-soft bg-surface/90 p-4">
             <p className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">
-              Episodes Logged
+              Periods Logged
             </p>
             <p className="mt-1.5 text-lg font-semibold tabular-nums text-ink">
               {summary.validPeriods.length}

@@ -19,7 +19,7 @@ import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
 import { Badge } from './components/ui/Badge'
 import { Card } from './components/ui/Card'
-import { CheckIcon, CrescentIcon, InfoIcon } from './components/ui/Icons'
+import { CheckIcon, CrescentIcon, InfoIcon, PlusIcon } from './components/ui/Icons'
 import { NAV_ITEMS } from './data/mockData'
 import {
   clearTrackerData,
@@ -429,7 +429,7 @@ function App() {
       setSavedNotice({
         action: 'setup',
         label: payload.lastPeriodStartDate
-          ? `Preferences updated · added episode ${payload.lastPeriodStartDate}`
+          ? `Preferences updated · added period ${payload.lastPeriodStartDate}`
           : 'Cycle setup preferences saved',
       })
     } else {
@@ -513,13 +513,13 @@ function App() {
       case 'added':
         return 'Saved in your browser:'
       case 'updated':
-        return 'Episode updated:'
+        return 'Period updated:'
       case 'extended':
-        return 'Episode extended:'
+        return 'Period updated:'
       case 'merged':
-        return 'Merged into one episode:'
+        return 'Combined into one period:'
       case 'deleted':
-        return 'Episode deleted:'
+        return 'Period deleted:'
       case 'setup':
         return 'Preferences saved:'
     }
@@ -537,11 +537,35 @@ function App() {
 
       <main className="lg:pl-64">
         <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <DashboardHeader
-            displayName={cyclePreferences.displayName}
-            dateLabel={todayLabel}
-            onOpenLogPeriod={handleOpenNewPeriodModal}
-          />
+          {activeNav === 'dashboard' ? (
+            <DashboardHeader
+              displayName={cyclePreferences.displayName}
+              dateLabel={todayLabel}
+              onOpenLogPeriod={handleOpenNewPeriodModal}
+            />
+          ) : (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">
+                  {todayLabel}
+                </p>
+                <h1 className="font-serif text-[28px] leading-tight font-medium tracking-tight text-ink sm:text-[32px]">
+                  {activeNavLabel}
+                </h1>
+              </div>
+
+              {activeNav === 'history' && (
+                <button
+                  type="button"
+                  onClick={handleOpenNewPeriodModal}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-blush-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700 active:scale-[0.99] sm:w-auto sm:shrink-0"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  <span>Log Period</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Restoration/migration warning */}
           {storageWarning && (
@@ -669,7 +693,7 @@ function App() {
               </h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-secondary">
                 Ye section abhi ban raha hai — no rush! Tab tak Dashboard aur
-                Cycle History mein apna cycle check-in aur episodes explore
+                Cycle History mein apne logged periods aur check-ins explore
                 karo.
               </p>
               <button

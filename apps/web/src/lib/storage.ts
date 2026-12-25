@@ -420,13 +420,13 @@ export function loadTrackerData(todayDate: DateString): {
   if (warningParts.length > 0) {
     warning = {
       kind: 'partial-invalid',
-      message: `${isMigratedFromV1 ? 'Upgraded storage from v1 to v2 (no records were merged or deleted). ' : ''}Some stored items were skipped during validation: ${warningParts.join(', ')}.`,
+      message: `${isMigratedFromV1 ? 'Updated storage format (nothing was deleted or combined automatically). ' : ''}Some stored items were skipped during validation: ${warningParts.join(', ')}.`,
     }
   } else if (isMigratedFromV1) {
     warning = {
       kind: 'migrated-v1',
       message:
-        'Your existing v1 records and symptom logs were safely loaded into the v2 episode format. No records were deleted or merged automatically — you can review closely spaced dates in Cycle History.',
+        'Your existing period entries and symptom logs were safely loaded into the updated format. Nothing was deleted or combined automatically — you can review closely spaced dates in Cycle History.',
     }
   }
 

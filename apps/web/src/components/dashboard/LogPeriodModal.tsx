@@ -141,7 +141,7 @@ export function LogPeriodModal({
       otherRecords.some((record) => record.startDate === startDate)
     ) {
       setValidationError(
-        `${startDate} par ek episode pehle se logged hai. Koi aur date choose karo ya usse edit karo.`,
+        `${startDate} par ek period pehle se logged hai. Koi aur date choose karo ya usse edit karo.`,
       )
       return null
     }
@@ -154,7 +154,7 @@ export function LogPeriodModal({
         ? `${overlapping.startDate} to ${overlapping.endDate}`
         : overlapping.startDate
       setValidationError(
-        `Ye dates existing episode (${range}) ke saath overlap ho rahi hain. Us episode ki end date edit karo.`,
+        `Ye dates existing period (${range}) ke saath overlap ho rahi hain. Us period ki end date edit karo.`,
       )
       return null
     }
@@ -259,7 +259,7 @@ export function LogPeriodModal({
                 id="log-period-modal-title"
                 className="font-serif text-xl font-medium text-ink"
               >
-                {isEditing ? 'Update this episode' : 'Log your period'}
+                {isEditing ? 'Update this period' : 'Log your period'}
               </h2>
               <p className="mt-0.5 text-xs text-ink-muted">
                 Bas start date zaroori hai · saved locally (unencrypted)
@@ -285,9 +285,9 @@ export function LogPeriodModal({
             <div>
               <p className="font-serif text-lg font-medium text-ink">
                 {savedSummary.extended
-                  ? 'Episode extended ♡'
+                  ? 'Period updated ♡'
                   : isEditing
-                    ? 'Episode updated ♡'
+                    ? 'Period updated ♡'
                     : 'Saved in your browser ♡'}
               </p>
               <p className="mt-1.5 text-sm text-ink-secondary">
@@ -326,7 +326,7 @@ export function LogPeriodModal({
                 Not saved to browser storage
               </p>
               <p className="mt-1.5 text-sm text-ink-secondary">
-                Episode starting{' '}
+                Period starting{' '}
                 <span className="font-medium text-ink">
                   {savedSummary.startDate}
                 </span>
@@ -357,8 +357,8 @@ export function LogPeriodModal({
                   <strong className="font-semibold text-ink">
                     {closeCandidate.target.startDate}
                   </strong>{' '}
-                  episode. Ye sirf ek review prompt hai (medical rule nahi) —
-                  kya pichle episode ko extend karna hai ya alag save karna hai?
+                  period. Ye sirf ek review prompt hai (medical rule nahi) —
+                  kya pichle period ko extend karna hai ya alag save karna hai?
                 </p>
               </div>
             </div>
@@ -377,7 +377,7 @@ export function LogPeriodModal({
                 onClick={handleSaveSeparate}
                 className="min-h-[44px] w-full rounded-2xl border border-border-strong bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:bg-surface-muted"
               >
-                Save as separate episode
+                Save as separate period
               </button>
               <button
                 type="button"
@@ -438,7 +438,7 @@ export function LogPeriodModal({
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-border-soft bg-surface-muted/60 px-4 py-2.5 text-xs text-ink-secondary">
               {liveDuration !== null ? (
                 <span>
-                  Episode duration:{' '}
+                  Period duration:{' '}
                   <strong className="font-semibold text-ink">
                     {liveDuration} {liveDuration === 1 ? 'day' : 'days'}
                   </strong>{' '}
@@ -513,7 +513,7 @@ export function LogPeriodModal({
                 type="submit"
                 className="min-h-[46px] flex-1 rounded-2xl bg-blush-600 px-4 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-blush-700"
               >
-                {isEditing ? 'Save Changes' : 'Save Episode'}
+                {isEditing ? 'Save Changes' : 'Save Period'}
               </button>
             </div>
           </form>

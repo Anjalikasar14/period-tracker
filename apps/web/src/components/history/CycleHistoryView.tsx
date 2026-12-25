@@ -121,10 +121,10 @@ export function CycleHistoryView({
           <DropletIcon className="h-6 w-6" />
         </div>
         <h2 className="mt-4 font-serif text-2xl font-medium tracking-tight text-ink">
-          Abhi koi episode logged nahi hai
+          Abhi koi period logged nahi hai
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-secondary">
-          Your cycle, your pace. Pehla period episode log karte hi yaha tumhari
+          Your cycle, your pace. Pehla period log karte hi yaha tumhari
           timeline aur cycle lengths dikhengi.
         </p>
         <button
@@ -145,7 +145,7 @@ export function CycleHistoryView({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-5">
           <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-            Recorded Episodes
+            Periods Logged
           </p>
           <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
             {sortedRecords.length}
@@ -181,8 +181,9 @@ export function CycleHistoryView({
         >
           <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-blush-700" />
           <p>
-            Kuch episodes ki dates overlap kar rahi hain — unhe cycle-length
-            intervals se alag rakha gaya hai jab tak tum review ya edit na karo.
+            Kuch periods ki dates overlap kar rahi hain — unhe cycle length
+            calculation se alag rakha gaya hai jab tak tum review ya edit na
+            karo.
           </p>
         </div>
       )}
@@ -206,8 +207,9 @@ export function CycleHistoryView({
                   <strong className="font-mono font-semibold text-ink">
                     {group.startDates.join(', ')}
                   </strong>
-                  . Ye sirf ek review suggestion hai (medical rule ya auto-merge
-                  nahi). Agar ye ek hi episode hai, toh merge kar sakti ho:{' '}
+                  . Ye sirf ek review suggestion hai (medical rule ya automatic
+                  change nahi). Agar ye ek hi period hai, toh inhe combine kar
+                  sakti ho:{' '}
                   <strong className="font-semibold text-ink">
                     {group.suggestedStartDate} – {group.suggestedEndDate}
                   </strong>
@@ -219,8 +221,8 @@ export function CycleHistoryView({
                     onClick={() => onMergeCloseGroup(group)}
                     className="min-h-[40px] rounded-xl bg-plum-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-plum-700"
                   >
-                    Merge as {group.suggestedStartDate} –{' '}
-                    {group.suggestedEndDate}
+                    Combine these period entries ({group.suggestedStartDate} –{' '}
+                    {group.suggestedEndDate})
                   </button>
                   <button
                     type="button"
@@ -246,14 +248,14 @@ export function CycleHistoryView({
               Cycle History
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
-              Newest first · Cycle length sirf distinct episode start dates ke
+              Newest first · Cycle length sirf alag-alag period start dates ke
               beech count hoti hai
             </p>
           </div>
           <Badge variant="neutral">Browser local</Badge>
         </div>
 
-        <ul className="mt-6 space-y-3" aria-label="Recorded period episodes">
+        <ul className="mt-6 space-y-3" aria-label="Logged periods">
           {sortedRecords.map((record) => {
             const interval = intervalByStartDate.get(record.startDate)
             const durationDays = calculatePeriodDuration(record)
@@ -317,7 +319,7 @@ export function CycleHistoryView({
                           </strong>
                         </span>
                       ) : (
-                        <span>No separate following episode</span>
+                        <span>No next period logged yet</span>
                       )}
                     </div>
                   </div>
@@ -360,11 +362,11 @@ export function CycleHistoryView({
                 {isConfirmingDelete && (
                   <div
                     role="alertdialog"
-                    aria-label={`Confirm deletion of period episode ${record.startDate}`}
+                    aria-label={`Confirm deletion of period starting ${record.startDate}`}
                     className="mt-4 flex flex-col gap-3 rounded-2xl border border-blush-300 bg-blush-50/80 p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <p className="text-xs leading-relaxed text-ink-secondary">
-                      Pakka episode{' '}
+                      Pakka period{' '}
                       <strong className="font-semibold text-ink">
                         {record.startDate}
                         {record.endDate ? ` – ${record.endDate}` : ''}

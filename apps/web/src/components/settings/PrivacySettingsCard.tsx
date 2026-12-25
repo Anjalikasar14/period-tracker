@@ -168,7 +168,7 @@ export function PrivacySettingsCard({
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-border-soft bg-canvas p-4">
             <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-              Period Episodes
+              Periods Logged
             </p>
             <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink">
               {periodCount}

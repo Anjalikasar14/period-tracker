@@ -237,8 +237,8 @@ export function CycleSetupModal({
                 {questionNumber++}. Last period start date (optional)
               </label>
               <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                Most recent period ka first day. Agar bharogi toh ye tumhare
-                first episode ke roop mein save hoga.
+                Most recent period ka first day. Agar bharogi toh ye tumhari
+                first period entry ke roop mein save hoga.
               </p>
               <input
                 id="setup-last-period-date"
