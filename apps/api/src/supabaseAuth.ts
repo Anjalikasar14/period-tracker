@@ -149,16 +149,22 @@ export function createSupabaseAuthAdapter(
         }
       }
 
+      const headers: Record<string, string> = {
+        apikey: serviceRoleKey,
+      }
+      // New Supabase sb_secret_ keys are not JWTs — send them only in `apikey`.
+      // Legacy service_role JWT keys continue sending Authorization: Bearer.
+      if (!serviceRoleKey.startsWith('sb_secret_')) {
+        headers.Authorization = `Bearer ${serviceRoleKey}`
+      }
+
       let response: Response
       try {
         response = await fetch(
           `${baseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`,
           {
             method: 'DELETE',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-            },
+            headers,
             signal: AbortSignal.timeout(10000),
           },
         )

@@ -16,7 +16,11 @@ import { ProviderRequestError } from '../providers/types.js'
 import { createUnconfiguredProvider } from '../providers/unconfiguredProvider.js'
 import { RateLimiter } from '../rateLimit.js'
 import { buildSystemPrompt, detectSafetyNotice } from '../safety.js'
-import { extractBearerToken, type SupabaseAuthAdapter } from '../supabaseAuth.js'
+import {
+  createSupabaseAuthAdapter,
+  extractBearerToken,
+  type SupabaseAuthAdapter,
+} from '../supabaseAuth.js'
 import { validateChatRequest } from '../validation.js'
 
 async function withServer(
@@ -850,6 +854,45 @@ describe('apps/api companion modules', () => {
         },
         fakeAuth,
       )
+    })
+
+    it('sends sb_secret_ keys in apikey only and preserves Bearer header for legacy service_role JWTs', async () => {
+      const originalFetch = globalThis.fetch
+      const seenHeaders: Array<Record<string, string>> = []
+
+      try {
+        globalThis.fetch = async (_url, init) => {
+          seenHeaders.push({ ...(init?.headers as Record<string, string>) })
+          return new Response(null, { status: 200 })
+        }
+
+        const secretKeyAdapter = createSupabaseAuthAdapter(
+          loadConfig({
+            SUPABASE_URL: 'https://example.supabase.co',
+            SUPABASE_ANON_KEY: 'sb_publishable_test_anon',
+            SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key_value',
+          }),
+        )
+        const secretResult = await secretKeyAdapter.deleteUser('user-abc')
+        assert.equal(secretResult.ok, true)
+        assert.equal(seenHeaders[0]?.apikey, 'sb_secret_test_key_value')
+        assert.equal(seenHeaders[0]?.Authorization, undefined)
+
+        const legacyJwt = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig'
+        const legacyAdapter = createSupabaseAuthAdapter(
+          loadConfig({
+            SUPABASE_URL: 'https://example.supabase.co',
+            SUPABASE_ANON_KEY: 'sb_publishable_test_anon',
+            SUPABASE_SERVICE_ROLE_KEY: legacyJwt,
+          }),
+        )
+        const legacyResult = await legacyAdapter.deleteUser('user-xyz')
+        assert.equal(legacyResult.ok, true)
+        assert.equal(seenHeaders[1]?.apikey, legacyJwt)
+        assert.equal(seenHeaders[1]?.Authorization, `Bearer ${legacyJwt}`)
+      } finally {
+        globalThis.fetch = originalFetch
+      }
     })
   })
 })
