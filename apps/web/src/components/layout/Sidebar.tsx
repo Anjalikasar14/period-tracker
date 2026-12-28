@@ -2,11 +2,10 @@ import { useRef } from 'react'
 import { NAV_ITEMS } from '../../data/mockData'
 import { useDialogFocus } from '../../hooks/useDialogFocus'
 import type { NavId } from '../../types/tracker'
-import { LeafSprig } from '../ui/Botanicals'
+import { LeafSprig, WhiteBlossom } from '../ui/Botanicals'
 import {
   CloseIcon,
   DashboardIcon,
-  DropletIcon,
   HistoryIcon,
   InfoIcon,
   InsightsIcon,
@@ -77,22 +76,22 @@ function SidebarContent({
               onSelectNav('dashboard')
               onCloseMobile()
             }}
-            aria-label="Go to Period Tracker Dashboard"
-            title={isCollapsed ? 'Period Tracker — Dashboard' : undefined}
+            aria-label="Go to HerSpace Dashboard"
+            title={isCollapsed ? 'HerSpace — Dashboard' : undefined}
             className={`flex items-center rounded-2xl text-left transition hover:opacity-85 ${
               isCollapsed ? 'justify-center' : 'gap-2.5 min-w-0'
             }`}
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-blush-100 text-blush-700 ring-1 ring-blush-200/70">
-              <DropletIcon className="h-[18px] w-[18px]" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-petal-pink/80 ring-1 ring-dusty-200/90">
+              <WhiteBlossom className="h-6 w-6" />
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
-                <p className="truncate font-serif text-[16px] font-medium tracking-tight text-ink">
-                  Period Tracker
+                <p className="truncate font-serif text-[17px] font-semibold tracking-tight text-burgundy-700">
+                  HerSpace
                 </p>
                 <p className="truncate text-[10px] text-ink-muted">
-                  Your gentle cycle space
+                  Your cycle, your pace
                 </p>
               </div>
             )}
@@ -248,14 +247,14 @@ export function Sidebar({
             onSelectNav('dashboard')
             onCloseMobile()
           }}
-          aria-label="Go to Period Tracker Dashboard"
-          className="flex items-center justify-center gap-2.5 justify-self-center rounded-xl px-2 py-0.5 text-left transition hover:opacity-85"
+          aria-label="Go to HerSpace Dashboard"
+          className="flex items-center justify-center gap-2 justify-self-center rounded-xl px-2 py-0.5 text-left transition hover:opacity-85"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blush-100 text-blush-700">
-            <DropletIcon className="h-4 w-4" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-petal-pink/80 ring-1 ring-dusty-200/80">
+            <WhiteBlossom className="h-5 w-5" />
           </div>
-          <span className="truncate font-serif text-base font-medium text-ink">
-            Period Tracker
+          <span className="truncate font-serif text-[17px] font-semibold tracking-tight text-burgundy-700">
+            HerSpace
           </span>
         </button>
 
@@ -289,10 +288,10 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Desktop fixed vertical sidebar (~220px expanded, 68px collapsed) */}
+      {/* Desktop sticky vertical sidebar (~220px expanded, 68px collapsed) */}
       <aside
         inert={inertWhenModalOpen}
-        className={`hidden transition-[width] duration-200 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:flex-col lg:border-r lg:border-border-soft lg:bg-surface/95 ${
+        className={`hidden transition-[width] duration-200 lg:sticky lg:top-0 lg:z-20 lg:flex lg:h-svh lg:shrink-0 lg:flex-col lg:overflow-x-hidden lg:border-r lg:border-border-soft lg:bg-surface ${
           isCollapsed ? 'lg:w-[68px]' : 'lg:w-[220px]'
         }`}
       >

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type BadgeVariant = 'blush' | 'lavender' | 'neutral'
+type BadgeVariant = 'blush' | 'lavender' | 'neutral' | 'butter'
 
 type BadgeProps = {
   children: ReactNode
@@ -12,6 +12,7 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   blush: 'bg-dusty-100 text-burgundy-700 border border-dusty-200',
   lavender: 'bg-sage-100 text-sage-800 border border-sage-200',
   neutral: 'bg-surface-muted text-ink-secondary border border-border-soft',
+  butter: 'bg-butter-soft text-ink border border-butter-glow',
 }
 
 export function Badge({

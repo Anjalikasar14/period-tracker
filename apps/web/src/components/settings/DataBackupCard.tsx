@@ -106,7 +106,7 @@ export function DataBackupCard({
 
       setStatusMessage({
         kind: 'success',
-        text: `Backup downloaded (${formatExportFilename(todayDate)}). Is file mein private personal info plain text mein hai — safe jagah rakhna.`,
+        text: `Backup downloaded (${formatExportFilename(todayDate)}). This file holds private personal details in plain unencrypted text — please save it somewhere safe.`,
       })
     } catch {
       setStatusMessage({
@@ -129,7 +129,7 @@ export function DataBackupCard({
     if (file.size > MAX_IMPORT_FILE_BYTES) {
       setStatusMessage({
         kind: 'error',
-        text: 'File is too large (max 5 MB). Please choose a Period Tracker JSON backup.',
+        text: 'This file is too large (max 5 MB). Please choose a HerSpace backup file.',
       })
       return
     }
@@ -141,7 +141,7 @@ export function DataBackupCard({
     if (!looksLikeJson) {
       setStatusMessage({
         kind: 'error',
-        text: 'Please choose a .json backup file.',
+        text: 'Please choose the backup file you previously downloaded from HerSpace.',
       })
       return
     }
@@ -210,44 +210,66 @@ export function DataBackupCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
-            Export &amp; Restore Backup
+            Download &amp; Restore Backup
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Download a portable JSON copy of your periods, daily check-ins, and
-            profile — ya pehle ki backup file restore karo.
+            Keep a safe copy of your HerSpace records, daily check-ins, and
+            profile right on your device.
           </p>
         </div>
-        <Badge variant="neutral">Browser-local only</Badge>
+        <Badge variant="neutral">Saved on your device</Badge>
       </div>
 
       {/* Explicit private backup file notice */}
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-lavender-200 bg-lavender-50/70 px-4 py-3 text-xs leading-relaxed text-ink-secondary">
         <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-plum-600" />
         <p>
-          <strong>Private file disclosure:</strong> Exported JSON backups
-          contain private personal information (periods, daily flow, moods,
-          symptoms, and profile details) in plain unencrypted text. Kisi server
-          par upload nahi hota — file ko safe device/folder mein store karo.
+          <strong>Privacy note:</strong> Your downloaded backup contains
+          personal tracking information (periods, daily flow, moods, symptoms,
+          and profile details) in plain, unencrypted text. Nothing is uploaded
+          to a server — please store the file in a safe, private folder on your
+          device.
         </p>
       </div>
 
-      {/* Actions */}
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={handleExport}
-          className="min-h-[44px] rounded-full bg-burgundy-700 px-5 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800"
-        >
-          Export JSON Backup
-        </button>
+      {/* Clear, non-technical backup & restore cards */}
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-dusty-200/80 bg-dusty-50/55 p-4">
+          <div>
+            <p className="text-sm font-semibold text-burgundy-700">
+              Download my backup
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+              Save a copy of your HerSpace data to your device.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleExport}
+            className="min-h-[44px] w-full rounded-full bg-burgundy-700 px-5 py-2.5 text-sm font-semibold text-surface shadow-soft transition hover:bg-burgundy-800 sm:w-auto sm:self-start"
+          >
+            Download my backup
+          </button>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="min-h-[44px] rounded-full border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
-        >
-          Import JSON Backup
-        </button>
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-sage-200/90 bg-sage-50/55 p-4">
+          <div>
+            <p className="text-sm font-semibold text-sage-800">
+              Restore my backup
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+              Restore your previously saved HerSpace data. You&apos;ll preview
+              everything before anything is replaced.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="min-h-[44px] w-full rounded-full border border-border-strong bg-surface px-5 py-2.5 text-sm font-medium text-ink transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800 sm:w-auto sm:self-start"
+          >
+            Restore my backup
+          </button>
+        </div>
 
         <input
           ref={fileInputRef}
@@ -255,7 +277,7 @@ export function DataBackupCard({
           accept="application/json,.json"
           onChange={handleFileChange}
           className="sr-only"
-          aria-label="Choose Period Tracker JSON backup file"
+          aria-label="Choose a saved HerSpace backup file to restore"
         />
       </div>
 

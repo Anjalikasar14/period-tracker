@@ -404,8 +404,8 @@ export function AICompanionView({
     <>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
         Chats sirf is browser mein plain text (
-        <code className="font-mono">localStorage</code>) saved hain — period
-        tracker data se alag key mein.
+        <code className="font-mono">localStorage</code>) saved hain — HerSpace
+        data se alag key mein.
       </p>
 
       {isConfirmingClear ? (
@@ -460,8 +460,8 @@ export function AICompanionView({
     <>
       {messages.length === 0 ? (
         <div
-          className={`flex flex-col items-center justify-center text-center ${
-            isDrawer ? 'py-4' : 'py-6'
+          className={`flex flex-col items-center text-center ${
+            isDrawer ? 'justify-start py-2' : 'justify-center py-6'
           }`}
         >
           <div
@@ -596,7 +596,7 @@ export function AICompanionView({
       }
     >
       <label htmlFor="companion-message-input" className="sr-only">
-        Message AI Period Companion
+        Message Ask AI
       </label>
       <div
         className={
@@ -651,11 +651,10 @@ export function AICompanionView({
             </div>
             <div className="min-w-0">
               <h2 className="truncate font-serif text-base font-medium text-burgundy-700">
-                <span className="sm:hidden">AI Companion</span>
-                <span className="hidden sm:inline">AI Period Companion</span>
+                Ask AI
               </h2>
               <p className="truncate text-[11px] text-ink-muted">
-                Cycle education &amp; wellness
+                Cycle &amp; wellness
               </p>
             </div>
           </div>
@@ -666,7 +665,7 @@ export function AICompanionView({
                 type="button"
                 data-dialog-initial-focus
                 onClick={onClose}
-                aria-label="Close AI Period Companion"
+                aria-label="Close Ask AI"
                 title="Close"
                 className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
               >
@@ -767,7 +766,7 @@ export function AICompanionView({
         <div
           role="log"
           aria-live="polite"
-          aria-label="AI Companion conversation"
+          aria-label="Ask AI conversation"
           className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4"
         >
           {chatThreadContent}
@@ -820,7 +819,7 @@ export function AICompanionView({
               </div>
               <div>
                 <h2 className="font-serif text-xl font-medium text-burgundy-700">
-                  AI Period Companion
+                  Ask AI
                 </h2>
                 <p className="text-xs text-ink-muted">
                   Friendly &amp; science-informed · Cycle education &amp;
@@ -847,7 +846,7 @@ export function AICompanionView({
           <div
             role="log"
             aria-live="polite"
-            aria-label="AI Companion conversation"
+            aria-label="Ask AI conversation"
             className="flex-1 space-y-4 overflow-y-auto pr-1"
           >
             {chatThreadContent}

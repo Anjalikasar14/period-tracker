@@ -716,7 +716,8 @@ export function parseImportedTrackerFile(
   if (rawJson.trim() === '') {
     return {
       ok: false,
-      message: 'Selected file is empty. Please choose a valid JSON backup.',
+      message:
+        'Selected file is empty. Please choose a valid HerSpace backup file.',
     }
   }
 
@@ -727,7 +728,7 @@ export function parseImportedTrackerFile(
     return {
       ok: false,
       message:
-        'Could not parse JSON file. Make sure you selected an unmodified Period Tracker backup.',
+        'Could not read this backup file. Make sure you selected an unmodified HerSpace backup.',
     }
   }
 
@@ -735,7 +736,7 @@ export function parseImportedTrackerFile(
     return {
       ok: false,
       message:
-        'This file does not match the Period Tracker backup format.',
+        'This file does not match the HerSpace backup format.',
     }
   }
 
@@ -748,7 +749,7 @@ export function parseImportedTrackerFile(
       return {
         ok: false,
         message:
-          'This JSON file is not a Period Tracker backup (missing or unexpected app identifier).',
+          'This file is not a HerSpace backup (missing or unexpected app identifier).',
       }
     }
 

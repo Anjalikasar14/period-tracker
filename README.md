@@ -1,8 +1,12 @@
-# Period Tracker
+# HerSpace
 
-A privacy-first, full-stack menstrual health & cycle tracking web application built with a calm botanical editorial design, a timezone-safe shared cycle calculation engine, local-first browser storage, and a consent-gated AI Period Companion.
+*Your cycle, your space, your pace.*
 
-> **Disclaimer:** Cycle forecasts, ovulation windows, and AI Companion responses are informational estimates for education and personal wellness only. They are **not** medical advice, diagnosis, treatment, or contraception guidance.
+A privacy-first, full-stack women's wellness & cycle tracking web application built with a soft botanical journal aesthetic, a timezone-safe shared cycle calculation engine, local-first browser storage, and a consent-gated **Ask AI** assistant.
+
+> **Disclaimer:** Cycle forecasts, ovulation windows, and **Ask AI** responses are informational estimates for education and personal wellness only. They are **not** medical advice, diagnosis, treatment, or contraception guidance.
+
+*(Note: The GitHub repository remains named `period-tracker` for continuity.)*
 
 ---
 
@@ -17,10 +21,10 @@ A privacy-first, full-stack menstrual health & cycle tracking web application bu
 - **Local-First Persistence & Hardened Backups (Schema `v4`):**
   - Safe `v1` → `v4` runtime migrations without fabricating historical flow or period end dates.
   - Write-lock protection over corrupted/unsupported localStorage payloads with raw recovery copy download.
-  - Full JSON export/import with schema verification, skipped-record preview, and explicit full-replacement confirmation.
-- **Collapsible Sidebar + Floating AI Period Companion:**
+  - **Download my backup / Restore my backup:** Friendly non-technical UI wrapping portable JSON backup files with schema verification, skipped-record preview, and explicit full-replacement confirmation.
+- **Collapsible Sidebar + Floating Ask AI:**
   - Desktop fixed left vertical rail (`220px` expanded / `68px` collapsed with tooltips) and mobile hamburger drawer.
-  - Persistent bottom-right floating AI Companion button opening a right-side slide-over chat panel (`100dvh` on mobile, `420px` on desktop) that preserves draft, scroll, status, history, and permissions across navigation.
+  - Persistent bottom-right pill-shaped **Ask AI** button (with dismissible first-time tooltip) opening a right-side slide-over chat panel (`100dvh` on mobile, `420px` on desktop) that preserves draft, scroll, status, history, and permissions across navigation.
   - **Consent-gated context sharing:** Three independent opt-in permissions (Period history, Daily logs, Profile & preferences), all **OFF by default**, enforced on both client and server.
   - **Provider-independent backend:** Supports Google Gemini, OpenAI-compatible APIs (OpenAI, Groq, OpenRouter, Together, local Ollama/vLLM), or an honest unconfigured mode (`503 PROVIDER_NOT_CONFIGURED`).
 
@@ -169,7 +173,7 @@ In **Terminal 2** (Frontend Vite dev server on `http://localhost:5173`, proxying
 npm --workspace=web run dev
 ```
 
-The tracker works fully offline/local-first without an AI key; the floating AI Companion honestly shows **Not configured** (`503 PROVIDER_NOT_CONFIGURED`) until a provider key is set in `apps/api/.env`.
+The tracker works fully offline/local-first without an AI key; **Ask AI** honestly shows **Not configured** (`503 PROVIDER_NOT_CONFIGURED`) until a provider key is set in `apps/api/.env`.
 
 ---
 
@@ -210,5 +214,5 @@ npm --workspace=web run lint
 >
 > - Dashboard & unified `Log Period` calendar selection mode
 > - Collapsed vs expanded left sidebar
-> - Floating AI Period Companion drawer (desktop & mobile)
+> - Floating **Ask AI** pill button, first-time tooltip & slide-over chat drawer (desktop & mobile)
 > - Cycle History, Insights, My Profile & Settings (Backup/Restore)

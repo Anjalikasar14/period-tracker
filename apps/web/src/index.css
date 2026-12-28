@@ -1,50 +1,61 @@
 @import "tailwindcss";
 
 @theme {
-  /* Cool Botanical Floral palette: Sage Green + Deep Berry + Dusty Pink + Soft White */
-  --color-canvas: #fff9f7;
+  /* HerSpace palette: Blush Cloud + Petal Pink + Rose Pop + Berry Crush + Sage Dream + Butter Glow */
+  --color-canvas: #fff7f5;
   --color-surface: #ffffff;
-  --color-surface-muted: #fbf0ee;
-  --color-border-soft: #e3cec9;
-  --color-border-strong: #9f7d76;
+  --color-surface-muted: #f5dde3;
+  --color-border-soft: #ebd4da;
+  --color-border-strong: #9b7482;
 
-  /* Deep berry & muted berry-slate text palette (WCAG AA compliant) */
-  --color-ink: #3c2226;
-  --color-ink-secondary: #5c4347;
-  --color-ink-muted: #665356;
+  /* Berry Crush ink hierarchy (WCAG 2.2 AA contrast) */
+  --color-ink: #3c2330;
+  --color-ink-secondary: #5e424e;
+  --color-ink-muted: #6b515c;
 
-  /* Exact core botanical hues */
-  --color-sage-50: #eef2e8;
-  --color-sage-100: #dce5d2;
-  --color-sage-200: #c5d2b8;
+  /* Named HerSpace brand tokens */
+  --color-blush-cloud: #fff7f5;
+  --color-petal-pink: #f5dde3;
+  --color-rose-pop: #d88e9d;
+  --color-berry-crush: #713b50;
+  --color-sage-dream: #c6d2b8;
+  --color-butter-glow: #f2d7a7;
+  --color-butter-soft: #fbf1dc;
+
+  /* Sage Dream ramp */
+  --color-sage-50: #f1f4ec;
+  --color-sage-100: #e0e7d6;
+  --color-sage-200: #c6d2b8;
   --color-sage-300: #a9b99a;
   --color-sage-400: #829671;
   --color-sage-700: #4a5d3e;
   --color-sage-800: #38472e;
 
-  --color-burgundy-600: #71343b;
-  --color-burgundy-700: #71343b;
-  --color-burgundy-800: #5a272d;
+  /* Berry Crush ramp */
+  --color-burgundy-600: #713b50;
+  --color-burgundy-700: #713b50;
+  --color-burgundy-800: #5a2c3e;
 
-  --color-dusty-50: #fbf0ee;
-  --color-dusty-100: #f5dcda;
-  --color-dusty-200: #e9b5ae;
-  --color-dusty-300: #da9a91;
-  --color-dusty-400: #c27b72;
+  /* Petal Pink & Rose Pop ramp */
+  --color-dusty-50: #fcf0f3;
+  --color-dusty-100: #f5dde3;
+  --color-dusty-200: #eac0cb;
+  --color-dusty-300: #d88e9d;
+  --color-dusty-400: #c16f82;
 
-  /* Semantic aliases mapping existing utility classes cleanly to the cool floral palette */
-  --color-blush-50: #fbf0ee;
-  --color-blush-100: #f5dcda;
-  --color-blush-200: #e9b5ae;
-  --color-blush-300: #da9a91;
-  --color-blush-400: #c27b72;
-  --color-blush-500: #71343b;
-  --color-blush-600: #71343b;
-  --color-blush-700: #5a272d;
+  /* Semantic aliases mapping existing utility classes cleanly to HerSpace */
+  --color-blush-50: #fcf0f3;
+  --color-blush-100: #f5dde3;
+  --color-blush-200: #eac0cb;
+  --color-blush-300: #d88e9d;
+  --color-blush-400: #c16f82;
+  --color-blush-500: #713b50;
+  --color-blush-600: #713b50;
+  --color-blush-700: #5a2c3e;
 
-  --color-lavender-50: #eef2e8;
-  --color-lavender-100: #dce5d2;
-  --color-lavender-200: #c5d2b8;
+  --color-lavender-50: #f1f4ec;
+  --color-lavender-100: #e0e7d6;
+  --color-lavender-200: #c6d2b8;
   --color-lavender-300: #a9b99a;
   --color-lavender-400: #829671;
   --color-lavender-500: #4a5d3e;
@@ -54,14 +65,14 @@
   --color-plum-600: #4a5d3e;
   --color-plum-700: #38472e;
 
-  /* Editorial serif + friendly sans pairing */
+  /* Editorial serif + friendly modern sans pairing */
   --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Soft crisp floral elevation */
-  --shadow-soft: 0 2px 5px rgba(113, 52, 59, 0.08), 0 10px 26px -12px rgba(113, 52, 59, 0.2);
-  --shadow-card: 0 1px 2px rgba(60, 34, 38, 0.04), 0 10px 26px -16px rgba(113, 52, 59, 0.14);
-  --shadow-modal: 0 24px 60px -16px rgba(60, 34, 38, 0.26);
+  /* Soft Pinterest wellness-journal elevation */
+  --shadow-soft: 0 2px 6px rgba(113, 59, 80, 0.1), 0 10px 26px -12px rgba(113, 59, 80, 0.24);
+  --shadow-card: 0 1px 2px rgba(60, 35, 48, 0.04), 0 12px 28px -18px rgba(113, 59, 80, 0.16);
+  --shadow-modal: 0 24px 60px -16px rgba(60, 35, 48, 0.28);
 }
 
 @layer base {
@@ -78,9 +89,11 @@
     min-height: 100svh;
     background-color: var(--color-canvas);
     background-image:
-      radial-gradient(circle at 12% 8%, rgba(233, 181, 174, 0.18), transparent 36%),
-      radial-gradient(circle at 90% 16%, rgba(169, 185, 154, 0.16), transparent 36%),
-      radial-gradient(circle at 78% 88%, rgba(251, 240, 238, 0.8), transparent 40%);
+      radial-gradient(circle at 10% 6%, rgba(245, 221, 227, 0.55), transparent 34%),
+      radial-gradient(circle at 92% 14%, rgba(198, 210, 184, 0.26), transparent 34%),
+      radial-gradient(circle at 82% 88%, rgba(242, 215, 167, 0.16), transparent 32%),
+      radial-gradient(rgba(113, 59, 80, 0.045) 1px, transparent 1px);
+    background-size: auto, auto, auto, 24px 24px;
     color: var(--color-ink);
   }
 

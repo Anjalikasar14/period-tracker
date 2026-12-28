@@ -1,5 +1,5 @@
 import { Badge } from '../ui/Badge'
-import { WhiteBlossom } from '../ui/Botanicals'
+import { SparkleDoodle, WhiteBlossom } from '../ui/Botanicals'
 
 type DashboardHeaderProps = {
   displayName: string | null
@@ -23,11 +23,17 @@ export function DashboardHeader({
         </p>
         <Badge variant="lavender">Local · Unencrypted</Badge>
       </div>
-      <h1 className="font-serif text-[28px] leading-tight font-medium tracking-tight text-burgundy-700 sm:text-[36px]">
-        {greeting}
-      </h1>
+      <div className="flex items-center gap-2">
+        <h1 className="font-serif text-[28px] leading-tight font-medium tracking-tight text-burgundy-700 sm:text-[36px]">
+          {greeting}
+        </h1>
+        <SparkleDoodle className="hidden h-7 w-7 shrink-0 sm:block" />
+      </div>
       <p className="text-sm leading-relaxed text-ink-secondary">
-        Let&apos;s check in with your body. No rush, no pressure.
+        Your cycle, your space, your pace.{' '}
+        <span className="text-ink-muted">
+          A little space to understand yourself.
+        </span>
       </p>
     </div>
   )

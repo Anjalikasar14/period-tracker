@@ -82,8 +82,8 @@ export async function sendCompanionMessage(
       ok: false,
       code: 'NETWORK_ERROR',
       message: isTimeout
-        ? 'The AI backend took too long to respond. Please try again.'
-        : 'Could not reach the AI Companion backend (apps/api). Make sure the API server is running on port 3001.',
+        ? 'The Ask AI backend took too long to respond. Please try again.'
+        : 'Could not reach the Ask AI backend (apps/api). Make sure the API server is running on port 3001.',
     }
   }
 

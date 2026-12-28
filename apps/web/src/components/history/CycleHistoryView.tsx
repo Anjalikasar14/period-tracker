@@ -16,7 +16,7 @@ import type {
   PeriodLogEntry,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
-import { DaisySprig, LeafSprig, WavyRule } from '../ui/Botanicals'
+import { DaisySprig, LeafSprig, RibbonTape, WavyRule } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { InfoIcon, PlusIcon } from '../ui/Icons'
 
@@ -151,7 +151,11 @@ export function CycleHistoryView({
 
   if (sortedRecords.length === 0) {
     return (
-      <Card className="bg-gradient-to-br from-surface via-dusty-50/65 to-sage-50/45 p-8 text-center sm:p-12">
+      <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/65 to-sage-50/45 p-8 text-center sm:p-12">
+        <RibbonTape
+          tone="butter"
+          className="pointer-events-none absolute -top-1 left-10 hidden h-3.5 w-20 -rotate-2 opacity-80 sm:block"
+        />
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-sage-300 bg-surface/80">
           <DaisySprig className="h-14 w-14" />
         </div>

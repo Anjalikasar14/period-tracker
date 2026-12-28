@@ -150,7 +150,7 @@ export function loadCompanionData(): {
     return {
       data: createEmptyCompanionData(),
       warning:
-        'Saved companion chat history could not be read and was reset to a fresh session (your period tracker data is untouched).',
+        'Saved Ask AI chat history could not be read and was reset to a fresh session (your HerSpace data is untouched).',
     }
   }
 
@@ -161,7 +161,7 @@ export function loadCompanionData(): {
     return {
       data: createEmptyCompanionData(),
       warning:
-        'Saved companion chat uses an unsupported version and was not loaded (your period tracker data is untouched).',
+        'Saved Ask AI chat uses an unsupported version and was not loaded (your HerSpace data is untouched).',
     }
   }
 

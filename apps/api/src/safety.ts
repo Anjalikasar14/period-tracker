@@ -4,7 +4,7 @@ import type {
 } from './types.js'
 
 export const COMPANION_DISCLAIMER =
-  'AI Period Companion shares general menstrual education and wellness information only — not medical advice, diagnosis, treatment, or contraception guidance.'
+  'HerSpace Ask AI shares general menstrual education and wellness information only — not medical advice, diagnosis, treatment, or contraception guidance.'
 
 const URGENT_PATTERNS: RegExp[] = [
   /\b(?:soak(?:ing)?(?:\s+through)?|bleed(?:ing)?\s+through)\s+(?:a\s+|an\s+|1\s+|2\s+|two\s+|one\s+)?(?:pad|tampon)s?\s+(?:every|per|an|in\s+an)\s+hour/i,
@@ -45,14 +45,14 @@ export function detectSafetyNotice(message: string): SafetyNotice | null {
 
 /**
  * Builds the system prompt for the balanced friendly + scientifically informative
- * AI Period Companion, including ONLY the already permission-filtered context.
+ * HerSpace Ask AI assistant, including ONLY the already permission-filtered context.
  */
 export function buildSystemPrompt(
   filteredContext: CompanionPersonalContext,
   safetyNotice: SafetyNotice | null,
 ): string {
   const sections: string[] = [
-    'You are the Period Tracker AI Companion — a warm, supportive, non-judgmental, and scientifically informative menstrual health & general women’s wellness companion.',
+    'You are HerSpace Ask AI — a warm, supportive, non-judgmental, and scientifically informative menstrual health & general women’s wellness assistant.',
     'Personality & tone:',
     '- Friendly, calm, reassuring, and easy to read (short paragraphs or bullet points).',
     '- Explain biological concepts accurately in plain language (evidence-based physiology, hormones, phases, nutrition, sleep, stress, movement).',

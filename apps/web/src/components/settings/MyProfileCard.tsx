@@ -9,7 +9,7 @@ import type {
   WeightPreference,
   WeightUnit,
 } from '../../types/tracker'
-import { LeafSprig } from '../ui/Botanicals'
+import { HeartDoodle, LeafSprig, RibbonTape } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
 
@@ -222,15 +222,23 @@ export function MyProfileCard({
   }
 
   return (
-    <Card className="p-5 sm:p-7">
+    <Card className="relative overflow-hidden p-5 sm:p-7">
+      <RibbonTape
+        tone="pink"
+        className="pointer-events-none absolute -top-1 right-10 hidden h-3.5 w-20 rotate-2 opacity-80 sm:block"
+      />
       <div className="flex items-start gap-2.5">
         <LeafSprig className="mt-0.5 h-8 w-8 shrink-0" />
         <div>
-          <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
-            Personal &amp; Cycle Details
-          </h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
+              Personal &amp; Cycle Details
+            </h2>
+            <HeartDoodle className="h-4 w-4 shrink-0" />
+          </div>
           <p className="mt-1 text-sm text-ink-secondary">
-            Sab fields optional hain — jab chahe update ya blank kar sakti ho.
+            Your personal HerSpace profile — sab fields optional hain, jab chahe
+            update ya blank kar sakti ho.
           </p>
         </div>
       </div>

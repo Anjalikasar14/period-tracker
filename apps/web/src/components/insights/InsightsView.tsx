@@ -12,7 +12,7 @@ import type {
   PeriodLogEntry,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
-import { FloralCluster, LeafSprig } from '../ui/Botanicals'
+import { FloralCluster, LeafSprig, RibbonTape, SparkleDoodle } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { InfoIcon, PlusIcon } from '../ui/Icons'
 
@@ -90,6 +90,11 @@ export function InsightsView({
   if (!hasAnyData) {
     return (
       <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/65 to-sage-50/45 p-8 text-center sm:p-12">
+        <RibbonTape
+          tone="sage"
+          className="pointer-events-none absolute -top-1 left-10 hidden h-3.5 w-20 -rotate-2 opacity-80 sm:block"
+        />
+        <SparkleDoodle className="pointer-events-none absolute top-5 right-6 hidden h-6 w-6 opacity-90 sm:block" />
         <div className="mx-auto flex h-24 w-28 items-center justify-center rounded-full border border-dashed border-sage-300 bg-surface/80">
           <FloralCluster className="h-18 w-22" />
         </div>
@@ -165,7 +170,9 @@ export function InsightsView({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="p-4 sm:p-5">
           <p className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-            Avg Cycle Length
+            {insights.averageWindowCount === 1
+              ? 'Recorded cycle length'
+              : 'Avg Cycle Length'}
           </p>
           <p className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-burgundy-700">
             {insights.averageCycleLength !== null

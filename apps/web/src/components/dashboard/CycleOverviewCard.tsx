@@ -6,7 +6,7 @@ import type {
   FallbackSource,
 } from '../../types/tracker'
 import { Badge } from '../ui/Badge'
-import { BotanicalCorner, FloralCluster } from '../ui/Botanicals'
+import { BotanicalCorner, FloralCluster, RibbonTape } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { InfoIcon } from '../ui/Icons'
 
@@ -96,7 +96,9 @@ export function CycleOverviewCard({
       ? 'Usual Preference'
       : usedFallbackDefault
         ? 'Default Length'
-        : 'Avg Cycle Length'
+        : summary.cycles.length === 1
+          ? 'Recorded cycle length'
+          : 'Avg Cycle Length'
 
   const windowTileTitle =
     fallbackSource === 'preference'
@@ -120,8 +122,13 @@ export function CycleOverviewCard({
       : explanation
 
   return (
-    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/75 to-sage-50/55 p-5 sm:p-8">
-      {/* Hand-drawn curving sage & dusty-pink botanical flourish */}
+    <Card className="relative overflow-hidden bg-gradient-to-br from-surface via-dusty-50/70 to-sage-50/50 p-5 sm:p-8">
+      {/* Subtle scrapbook washi tape detail on desktop */}
+      <RibbonTape
+        tone="pink"
+        className="pointer-events-none absolute -top-1 left-8 hidden h-3.5 w-20 -rotate-2 opacity-80 sm:block"
+      />
+      {/* Hand-drawn curving sage & rose-pop botanical flourish */}
       <BotanicalCorner className="pointer-events-none absolute -top-1 right-0 hidden h-28 w-36 opacity-85 sm:block" />
 
       <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
@@ -176,9 +183,9 @@ export function CycleOverviewCard({
                       x2="100%"
                       y2="100%"
                     >
-                      <stop offset="0%" stopColor="var(--color-burgundy-700)" />
-                      <stop offset="55%" stopColor="var(--color-dusty-300)" />
-                      <stop offset="100%" stopColor="var(--color-sage-300)" />
+                      <stop offset="0%" stopColor="var(--color-berry-crush)" />
+                      <stop offset="55%" stopColor="var(--color-rose-pop)" />
+                      <stop offset="100%" stopColor="var(--color-sage-dream)" />
                     </linearGradient>
                   </defs>
                 </svg>

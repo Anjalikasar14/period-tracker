@@ -88,7 +88,7 @@ export function PrivacySettingsCard({
               <strong>Clearing browser data or switching devices:</strong> Agar
               browser site data clear karo, incognito band karo, ya doosra
               browser/phone use karo, toh yaha ka data waha nahi dikhega. Safe
-              backup ke liye upar se JSON export download kar sakti ho.
+              backup ke liye upar se apna backup copy download kar sakti ho.
             </p>
             <p className="text-xs leading-relaxed">
               <strong>External font requests:</strong> Typography ke liye{' '}

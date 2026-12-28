@@ -666,7 +666,7 @@ function App() {
   const isAnyOverlayOpen = isMobileMenuOpen || isCycleSetupOpen || isCompanionOpen
 
   return (
-    <div className="min-h-svh bg-canvas text-ink">
+    <div className="min-h-svh bg-canvas text-ink lg:flex">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-burgundy-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-surface focus:shadow-modal"
@@ -689,9 +689,7 @@ function App() {
         id="main-content"
         tabIndex={-1}
         inert={isAnyOverlayOpen}
-        className={`transition-[padding] duration-200 ${
-          isSidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[220px]'
-        }`}
+        className="min-w-0 flex-1"
       >
         <div className="mx-auto max-w-6xl space-y-6 px-3 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 lg:px-8 lg:pt-8 lg:pb-24">
           {activeNav === 'dashboard' ? (
