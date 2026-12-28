@@ -28,19 +28,37 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function stripControlChars(value: string): string {
+  // Remove ASCII control characters (0x00-0x1F and 0x7F) from metadata strings.
+  let out = ''
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code >= 32 && code !== 127) {
+      out += value[i]
+    }
+  }
+  return out
+}
+
 function sanitizeOptionalString(
   raw: unknown,
   maxLength = MAX_STRING_FIELD_LENGTH,
 ): string | null {
   if (raw === null || raw === undefined) return null
   if (typeof raw !== 'string') return null
-  const trimmed = raw.trim()
+  const trimmed = stripControlChars(raw).trim()
   return trimmed.length > 0 ? trimmed.slice(0, maxLength) : null
 }
 
-function sanitizeOptionalNumber(raw: unknown): number | null {
+function sanitizeOptionalNumber(
+  raw: unknown,
+  min?: number,
+  max?: number,
+): number | null {
   if (raw === null || raw === undefined) return null
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return null
+  if (min !== undefined && raw < min) return null
+  if (max !== undefined && raw > max) return null
   return raw
 }
 
@@ -125,8 +143,12 @@ function validatePeriodHistoryContext(
       raw.completedCyclesCount >= 0
         ? raw.completedCyclesCount
         : 0,
-    averageCycleLengthDays: sanitizeOptionalNumber(raw.averageCycleLengthDays),
-    currentCycleDay: sanitizeOptionalNumber(raw.currentCycleDay),
+    averageCycleLengthDays: sanitizeOptionalNumber(
+      raw.averageCycleLengthDays,
+      1,
+      365,
+    ),
+    currentCycleDay: sanitizeOptionalNumber(raw.currentCycleDay, 1, 366),
     estimatedWindowStart,
     estimatedWindowEnd,
     confidence:
@@ -160,7 +182,7 @@ function validateDailyLogsContext(
     const symptoms = Array.isArray(item.symptoms)
       ? item.symptoms
           .filter((s): s is string => typeof s === 'string')
-          .map((s) => s.trim().slice(0, 40))
+          .map((s) => stripControlChars(s).trim().slice(0, 40))
           .filter((s) => s.length > 0)
           .slice(0, MAX_SYMPTOMS_PER_DAY)
       : []
@@ -177,9 +199,15 @@ function validateProfileContext(raw: unknown): ProfileContext | null | 'invalid'
 
   return {
     displayName: sanitizeOptionalString(raw.displayName, 40),
-    usualCycleLengthDays: sanitizeOptionalNumber(raw.usualCycleLengthDays),
+    usualCycleLengthDays: sanitizeOptionalNumber(
+      raw.usualCycleLengthDays,
+      1,
+      365,
+    ),
     usualPeriodDurationDays: sanitizeOptionalNumber(
       raw.usualPeriodDurationDays,
+      1,
+      60,
     ),
     regularity: sanitizeOptionalString(raw.regularity, 40),
     heightSummary: sanitizeOptionalString(raw.heightSummary, 32),

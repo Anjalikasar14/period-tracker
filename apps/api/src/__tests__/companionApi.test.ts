@@ -5,10 +5,14 @@ import { describe, it } from 'node:test'
 import { createCompanionServer } from '../app.js'
 import { loadConfig } from '../config.js'
 import { filterContextByPermissions } from '../contextFilter.js'
+import { createGeminiProvider } from '../providers/geminiProvider.js'
+import { createAIProvider } from '../providers/index.js'
+import { createOpenAICompatibleProvider } from '../providers/openaiCompatibleProvider.js'
 import type {
   CompanionAIProvider,
   ProviderGenerateInput,
 } from '../providers/types.js'
+import { ProviderRequestError } from '../providers/types.js'
 import { createUnconfiguredProvider } from '../providers/unconfiguredProvider.js'
 import { RateLimiter } from '../rateLimit.js'
 import { buildSystemPrompt, detectSafetyNotice } from '../safety.js'
@@ -184,13 +188,162 @@ describe('apps/api companion modules', () => {
       assert.ok(blocked.retryAfterSeconds >= 1)
       assert.equal(limiter.check('ip-1', 1200).allowed, true)
     })
+
+    it('sweeps expired buckets once threshold is reached', () => {
+      const limiter = new RateLimiter(2, 1000, 2)
+      limiter.check('ip-a', 0)
+      limiter.check('ip-b', 0)
+      assert.equal(limiter.bucketCount, 2)
+      limiter.check('ip-c', 2000)
+      assert.equal(limiter.bucketCount, 1)
+    })
+  })
+
+  describe('provider config & adapters', () => {
+    it('rejects insecure remote http AI_BASE_URL and missing API keys honestly', () => {
+      const insecure = loadConfig({
+        AI_PROVIDER: 'openai-compatible',
+        AI_API_KEY: 'sk-test-secret',
+        AI_BASE_URL: 'http://example.com/v1',
+      })
+      const insecureProvider = createAIProvider(insecure)
+      assert.equal(insecureProvider.isConfigured, false)
+      assert.ok(insecureProvider.statusMessage.includes('https://'))
+
+      const localOllama = loadConfig({
+        AI_PROVIDER: 'openai-compatible',
+        AI_API_KEY: 'ollama',
+        AI_BASE_URL: 'http://localhost:11434/v1',
+      })
+      assert.equal(createAIProvider(localOllama).isConfigured, true)
+
+      const missingKey = loadConfig({ AI_PROVIDER: 'gemini' })
+      assert.equal(createAIProvider(missingKey).isConfigured, false)
+    })
+
+    it('handles Gemini success, timeout (504), HTTP error without leaking key, and SAFETY block', async () => {
+      const originalFetch = globalThis.fetch
+      const provider = createGeminiProvider({
+        apiKey: 'SUPER_SECRET_GEMINI_KEY',
+        model: 'gemini-2.5-flash',
+        timeoutMs: 1000,
+      })
+
+      try {
+        globalThis.fetch = async (url, init) => {
+          assert.ok(!String(url).includes('SUPER_SECRET_GEMINI_KEY'))
+          const headers = init?.headers as Record<string, string>
+          assert.equal(headers['x-goog-api-key'], 'SUPER_SECRET_GEMINI_KEY')
+          return new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: 'Hello safely.' }] } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        const okRes = await provider.generateReply({
+          systemPrompt: 'sys',
+          history: [],
+          message: 'hi',
+        })
+        assert.equal(okRes.reply, 'Hello safely.')
+
+        globalThis.fetch = async () => {
+          const err = new Error('aborted')
+          err.name = 'TimeoutError'
+          throw err
+        }
+        await assert.rejects(
+          () => provider.generateReply({ systemPrompt: 'sys', history: [], message: 'hi' }),
+          (err: unknown) => err instanceof ProviderRequestError && err.statusCode === 504,
+        )
+
+        globalThis.fetch = async () =>
+          new Response('unauthorized', { status: 401 })
+        await assert.rejects(
+          () => provider.generateReply({ systemPrompt: 'sys', history: [], message: 'hi' }),
+          (err: unknown) =>
+            err instanceof ProviderRequestError &&
+            err.statusCode === 502 &&
+            !err.message.includes('SUPER_SECRET_GEMINI_KEY'),
+        )
+
+        globalThis.fetch = async () =>
+          new Response(
+            JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        await assert.rejects(
+          () => provider.generateReply({ systemPrompt: 'sys', history: [], message: 'hi' }),
+          (err: unknown) =>
+            err instanceof ProviderRequestError &&
+            err.message.toLowerCase().includes('safety'),
+        )
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    })
+
+    it('handles OpenAI-compatible success, content_filter, and network error cleanly', async () => {
+      const originalFetch = globalThis.fetch
+      const provider = createOpenAICompatibleProvider({
+        apiKey: 'SUPER_SECRET_OPENAI_KEY',
+        model: 'gpt-4o-mini',
+        baseUrl: 'https://api.openai.com/v1',
+        timeoutMs: 1000,
+      })
+
+      try {
+        globalThis.fetch = async (_url, init) => {
+          const headers = init?.headers as Record<string, string>
+          assert.equal(headers.Authorization, 'Bearer SUPER_SECRET_OPENAI_KEY')
+          return new Response(
+            JSON.stringify({
+              choices: [{ message: { content: 'Cycle phases explained.' } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        const okRes = await provider.generateReply({
+          systemPrompt: 'sys',
+          history: [],
+          message: 'hi',
+        })
+        assert.equal(okRes.reply, 'Cycle phases explained.')
+
+        globalThis.fetch = async () =>
+          new Response(
+            JSON.stringify({ choices: [{ finish_reason: 'content_filter' }] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        await assert.rejects(
+          () => provider.generateReply({ systemPrompt: 'sys', history: [], message: 'hi' }),
+          (err: unknown) =>
+            err instanceof ProviderRequestError &&
+            err.message.toLowerCase().includes('safety'),
+        )
+
+        globalThis.fetch = async () => {
+          throw new TypeError('fetch failed')
+        }
+        await assert.rejects(
+          () => provider.generateReply({ systemPrompt: 'sys', history: [], message: 'hi' }),
+          (err: unknown) => err instanceof ProviderRequestError && err.statusCode === 502,
+        )
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    })
   })
 
   describe('HTTP integration', () => {
-    it('returns health and honest unconfigured 503 status without faking AI responses', async () => {
+    it('returns health and honest unconfigured 503 status without faking AI responses, preserving urgent safetyNotice', async () => {
       await withServer(createUnconfiguredProvider(), undefined, async (baseUrl) => {
         const health = await fetch(`${baseUrl}/api/health`)
         assert.equal(health.status, 200)
+        assert.equal(health.headers.get('x-content-type-options'), 'nosniff')
+        assert.equal(health.headers.get('x-frame-options'), 'DENY')
+        assert.equal(health.headers.get('cache-control'), 'no-store')
 
         const statusRes = await fetch(`${baseUrl}/api/companion/status`)
         assert.equal(statusRes.status, 200)
@@ -205,7 +358,7 @@ describe('apps/api companion modules', () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            message: 'What happens during ovulation?',
+            message: 'I am soaking through a pad every hour',
             permissions: {
               allowPeriodHistory: false,
               allowDailyLogs: false,
@@ -215,8 +368,98 @@ describe('apps/api companion modules', () => {
           }),
         })
         assert.equal(chatRes.status, 503)
-        const chatJson = (await chatRes.json()) as { code: string }
+        const chatJson = (await chatRes.json()) as {
+          code: string
+          safetyNotice: { level: string } | null
+        }
         assert.equal(chatJson.code, 'PROVIDER_NOT_CONFIGURED')
+        assert.equal(chatJson.safetyNotice?.level, 'urgent')
+      })
+    })
+
+    it('enforces CORS allowlist on preflight and rejects non-JSON Content-Type with 415', async () => {
+      await withServer(createUnconfiguredProvider(), undefined, async (baseUrl) => {
+        const allowed = await fetch(`${baseUrl}/api/companion/chat`, {
+          method: 'OPTIONS',
+          headers: { Origin: 'http://localhost:5173' },
+        })
+        assert.equal(allowed.status, 204)
+        assert.equal(
+          allowed.headers.get('access-control-allow-origin'),
+          'http://localhost:5173',
+        )
+
+        const disallowed = await fetch(`${baseUrl}/api/companion/chat`, {
+          method: 'OPTIONS',
+          headers: { Origin: 'https://evil.example' },
+        })
+        assert.equal(disallowed.status, 204)
+        assert.equal(disallowed.headers.get('access-control-allow-origin'), null)
+
+        const wrongType = await fetch(`${baseUrl}/api/companion/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: 'hello',
+        })
+        assert.equal(wrongType.status, 415)
+      })
+    })
+
+    it('stops sending personal context immediately after consent revocation', async () => {
+      const prompts: string[] = []
+      const fakeProvider: CompanionAIProvider = {
+        id: 'fake-test',
+        model: 'test-model-1',
+        isConfigured: true,
+        statusMessage: 'Ready',
+        async generateReply(input) {
+          prompts.push(input.systemPrompt)
+          return { reply: 'ok', provider: 'fake-test', model: 'test-model-1' }
+        },
+      }
+
+      await withServer(fakeProvider, undefined, async (baseUrl) => {
+        const context = {
+          profile: {
+            displayName: 'REVOKABLE_NAME',
+            usualCycleLengthDays: 28,
+            usualPeriodDurationDays: 5,
+            regularity: 'regular',
+            heightSummary: null,
+            weightSummary: null,
+          },
+        }
+        await fetch(`${baseUrl}/api/companion/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: 'First question',
+            permissions: {
+              allowPeriodHistory: false,
+              allowDailyLogs: false,
+              allowProfile: true,
+            },
+            context,
+          }),
+        })
+        await fetch(`${baseUrl}/api/companion/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: 'Second question after revoking',
+            permissions: {
+              allowPeriodHistory: false,
+              allowDailyLogs: false,
+              allowProfile: false,
+            },
+            context,
+          }),
+        })
+
+        assert.equal(prompts.length, 2)
+        assert.ok(prompts[0].includes('REVOKABLE_NAME'))
+        assert.ok(!prompts[1].includes('REVOKABLE_NAME'))
+        assert.ok(prompts[1].includes('ALLOWED USER CONTEXT: None'))
       })
     })
 

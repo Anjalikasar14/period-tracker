@@ -54,10 +54,15 @@ export function createGeminiProvider(
           }),
           signal: AbortSignal.timeout(options.timeoutMs),
         })
-      } catch {
+      } catch (error) {
+        const isTimeout =
+          error instanceof Error &&
+          (error.name === 'TimeoutError' || error.name === 'AbortError')
         throw new ProviderRequestError(
-          'Could not reach the configured Gemini API before timing out. Please try again.',
-          504,
+          isTimeout
+            ? 'Gemini API request timed out. Please try again.'
+            : 'Could not reach the configured Gemini API. Check your network and try again.',
+          isTimeout ? 504 : 502,
         )
       }
 
@@ -78,16 +83,13 @@ export function createGeminiProvider(
         )
       }
 
-      const content = extractGeminiReply(payload)
-      if (!content) {
-        throw new ProviderRequestError(
-          'Gemini API returned an empty response.',
-          502,
-        )
+      const extracted = extractGeminiReply(payload)
+      if (!extracted.ok) {
+        throw new ProviderRequestError(extracted.message, 502)
       }
 
       return {
-        reply: content,
+        reply: extracted.reply,
         provider: 'gemini',
         model: options.model,
       }
@@ -95,14 +97,44 @@ export function createGeminiProvider(
   }
 }
 
-function extractGeminiReply(payload: unknown): string | null {
-  if (typeof payload !== 'object' || payload === null) return null
+function extractGeminiReply(
+  payload: unknown,
+): { ok: true; reply: string } | { ok: false; message: string } {
+  if (typeof payload !== 'object' || payload === null) {
+    return { ok: false, message: 'Gemini API returned an empty response.' }
+  }
+  const promptFeedback = (payload as { promptFeedback?: { blockReason?: unknown } })
+    .promptFeedback
+  if (promptFeedback?.blockReason) {
+    return {
+      ok: false,
+      message:
+        'The AI provider declined to respond to this prompt for safety reasons. Please rephrase your question calmly.',
+    }
+  }
   const candidates = (payload as { candidates?: unknown }).candidates
-  if (!Array.isArray(candidates) || candidates.length === 0) return null
-  const content = (candidates[0] as { content?: unknown }).content
-  if (typeof content !== 'object' || content === null) return null
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return { ok: false, message: 'Gemini API returned an empty response.' }
+  }
+  const firstCandidate = candidates[0] as {
+    finishReason?: unknown
+    content?: unknown
+  }
+  if (firstCandidate.finishReason === 'SAFETY') {
+    return {
+      ok: false,
+      message:
+        'The AI provider declined to share a response for safety reasons. Please rephrase your question or speak with a healthcare professional.',
+    }
+  }
+  const content = firstCandidate.content
+  if (typeof content !== 'object' || content === null) {
+    return { ok: false, message: 'Gemini API returned an empty response.' }
+  }
   const parts = (content as { parts?: unknown }).parts
-  if (!Array.isArray(parts) || parts.length === 0) return null
+  if (!Array.isArray(parts) || parts.length === 0) {
+    return { ok: false, message: 'Gemini API returned an empty response.' }
+  }
   const joined = parts
     .map((part) =>
       typeof part === 'object' && part !== null
@@ -112,5 +144,7 @@ function extractGeminiReply(payload: unknown): string | null {
     .filter((text): text is string => typeof text === 'string')
     .join('')
     .trim()
-  return joined.length > 0 ? joined : null
+  return joined.length > 0
+    ? { ok: true, reply: joined }
+    : { ok: false, message: 'Gemini API returned an empty response.' }
 }

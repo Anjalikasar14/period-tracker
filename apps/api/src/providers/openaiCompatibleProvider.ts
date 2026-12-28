@@ -54,10 +54,15 @@ export function createOpenAICompatibleProvider(
           }),
           signal: AbortSignal.timeout(options.timeoutMs),
         })
-      } catch {
+      } catch (error) {
+        const isTimeout =
+          error instanceof Error &&
+          (error.name === 'TimeoutError' || error.name === 'AbortError')
         throw new ProviderRequestError(
-          'Could not reach the configured AI provider before timing out. Please try again.',
-          504,
+          isTimeout
+            ? 'AI provider request timed out. Please try again.'
+            : 'Could not reach the configured AI provider. Check AI_BASE_URL and your network connection.',
+          isTimeout ? 504 : 502,
         )
       }
 
@@ -78,16 +83,13 @@ export function createOpenAICompatibleProvider(
         )
       }
 
-      const content = extractOpenAIReply(payload)
-      if (!content) {
-        throw new ProviderRequestError(
-          'AI provider returned an empty response.',
-          502,
-        )
+      const extracted = extractOpenAIReply(payload)
+      if (!extracted.ok) {
+        throw new ProviderRequestError(extracted.message, 502)
       }
 
       return {
-        reply: content,
+        reply: extracted.reply,
         provider: 'openai-compatible',
         model: options.model,
       }
@@ -95,14 +97,37 @@ export function createOpenAICompatibleProvider(
   }
 }
 
-function extractOpenAIReply(payload: unknown): string | null {
-  if (typeof payload !== 'object' || payload === null) return null
+function extractOpenAIReply(
+  payload: unknown,
+): { ok: true; reply: string } | { ok: false; message: string } {
+  if (typeof payload !== 'object' || payload === null) {
+    return { ok: false, message: 'AI provider returned an empty response.' }
+  }
   const choices = (payload as { choices?: unknown }).choices
-  if (!Array.isArray(choices) || choices.length === 0) return null
-  const message = (choices[0] as { message?: unknown }).message
-  if (typeof message !== 'object' || message === null) return null
+  if (!Array.isArray(choices) || choices.length === 0) {
+    return { ok: false, message: 'AI provider returned an empty response.' }
+  }
+  const firstChoice = choices[0] as {
+    finish_reason?: unknown
+    message?: unknown
+  }
+  if (firstChoice.finish_reason === 'content_filter') {
+    return {
+      ok: false,
+      message:
+        'The AI provider declined to share a response for safety reasons. Please rephrase your question calmly.',
+    }
+  }
+  const message = firstChoice.message
+  if (typeof message !== 'object' || message === null) {
+    return { ok: false, message: 'AI provider returned an empty response.' }
+  }
   const content = (message as { content?: unknown }).content
-  if (typeof content !== 'string') return null
+  if (typeof content !== 'string') {
+    return { ok: false, message: 'AI provider returned an empty response.' }
+  }
   const trimmed = content.trim()
-  return trimmed.length > 0 ? trimmed : null
+  return trimmed.length > 0
+    ? { ok: true, reply: trimmed }
+    : { ok: false, message: 'AI provider returned an empty response.' }
 }

@@ -7,6 +7,7 @@ export type AppConfig = {
   apiKey: string | null
   model: string | null
   baseUrl: string
+  baseUrlError: string | null
   timeoutMs: number
   rateLimitMaxRequests: number
   rateLimitWindowMs: number
@@ -36,6 +37,36 @@ function parseProvider(raw: string | undefined): AIProviderName {
   return 'none'
 }
 
+function validateBaseUrl(rawUrl: string): {
+  baseUrl: string
+  error: string | null
+} {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return {
+      baseUrl: rawUrl,
+      error: 'AI_BASE_URL is not a valid URL. Use https:// (or http://localhost for local models).',
+    }
+  }
+
+  const isLocalHost =
+    parsed.hostname === 'localhost' ||
+    parsed.hostname === '127.0.0.1' ||
+    parsed.hostname === '[::1]'
+
+  if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLocalHost)) {
+    return { baseUrl: rawUrl, error: null }
+  }
+
+  return {
+    baseUrl: rawUrl,
+    error:
+      'AI_BASE_URL must use https:// for remote endpoints (plain http:// is only allowed for localhost/127.0.0.1).',
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const provider = parseProvider(env.AI_PROVIDER)
   const apiKey = env.AI_API_KEY?.trim() || null
@@ -54,11 +85,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   )
     .split(',')
     .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0)
+    .filter((origin) => origin.length > 0 && origin !== '*')
 
-  const baseUrl = (
+  const rawBaseUrl = (
     env.AI_BASE_URL?.trim() || 'https://api.openai.com/v1'
   ).replace(/\/+$/, '')
+  const validatedBase =
+    provider === 'openai-compatible'
+      ? validateBaseUrl(rawBaseUrl)
+      : { baseUrl: rawBaseUrl, error: null }
 
   return {
     port: parsePositiveInt(env.PORT, 3001),
@@ -66,7 +101,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     provider,
     apiKey,
     model: rawModel ?? defaultModel,
-    baseUrl,
+    baseUrl: validatedBase.baseUrl,
+    baseUrlError: validatedBase.error,
     timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, 20000, 1000),
     rateLimitMaxRequests: parsePositiveInt(env.RATE_LIMIT_MAX_REQUESTS, 20),
     rateLimitWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60000, 1000),

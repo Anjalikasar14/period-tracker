@@ -29,6 +29,10 @@ export function createAIProvider(config: AppConfig): CompanionAIProvider {
     })
   }
 
+  if (config.baseUrlError) {
+    return createUnconfiguredProvider(config.baseUrlError)
+  }
+
   return createOpenAICompatibleProvider({
     apiKey: config.apiKey,
     model: config.model,

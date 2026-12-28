@@ -10,14 +10,32 @@ export type RateLimitResult = {
 export class RateLimiter {
   private readonly maxRequests: number
   private readonly windowMs: number
+  private readonly sweepThreshold: number
   private readonly buckets = new Map<string, { count: number; resetAt: number }>()
 
-  constructor(maxRequests: number, windowMs: number) {
+  constructor(maxRequests: number, windowMs: number, sweepThreshold = 1000) {
     this.maxRequests = maxRequests
     this.windowMs = windowMs
+    this.sweepThreshold = sweepThreshold
+  }
+
+  get bucketCount(): number {
+    return this.buckets.size
+  }
+
+  private sweepExpired(nowMs: number) {
+    for (const [bucketKey, bucket] of this.buckets) {
+      if (nowMs >= bucket.resetAt) {
+        this.buckets.delete(bucketKey)
+      }
+    }
   }
 
   check(key: string, nowMs = Date.now()): RateLimitResult {
+    if (this.buckets.size >= this.sweepThreshold) {
+      this.sweepExpired(nowMs)
+    }
+
     const existing = this.buckets.get(key)
 
     if (!existing || nowMs >= existing.resetAt) {

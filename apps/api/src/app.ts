@@ -26,6 +26,8 @@ export type CompanionAppDependencies = {
 
 function setSecurityHeaders(res: http.ServerResponse) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader('Cache-Control', 'no-store')
 }
@@ -43,6 +45,7 @@ function applyCorsHeaders(
     res.setHeader('Vary', 'Origin')
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    res.setHeader('Access-Control-Max-Age', '600')
   }
 }
 
@@ -143,6 +146,30 @@ export function createCompanionServer(deps: CompanionAppDependencies): http.Serv
         sendJson(res, 429, {
           code: 'RATE_LIMITED',
           message: `Too many requests. Please wait ${rateResult.retryAfterSeconds}s before trying again.`,
+        })
+        return
+      }
+
+      const contentType = req.headers['content-type']
+      if (
+        contentType &&
+        !contentType.toLowerCase().includes('application/json')
+      ) {
+        sendJson(res, 415, {
+          code: 'UNSUPPORTED_MEDIA_TYPE',
+          message: 'Content-Type must be application/json.',
+        })
+        return
+      }
+
+      const declaredLength = Number(req.headers['content-length'])
+      if (
+        Number.isFinite(declaredLength) &&
+        declaredLength > deps.config.maxBodyBytes
+      ) {
+        sendJson(res, 413, {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'Request body is too large.',
         })
         return
       }
