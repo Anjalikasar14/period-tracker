@@ -147,11 +147,17 @@ describe('apps/api companion modules', () => {
       history: [],
     }
 
-    it('accepts valid payloads and trims whitespace', () => {
+    it('accepts valid payloads, trims whitespace, and allows longer assistant history turns', () => {
       const res = validateChatRequest({ ...validBase, message: '  Hello!  ' })
       assert.equal(res.ok, true)
       if (!res.ok) return
       assert.equal(res.data.message, 'Hello!')
+
+      const longAssistantTurn = validateChatRequest({
+        ...validBase,
+        history: [{ role: 'assistant', content: 'a'.repeat(2800) }],
+      })
+      assert.equal(longAssistantTurn.ok, true)
     })
 
     it('rejects empty messages, oversized messages, missing permissions, and bad dates', () => {

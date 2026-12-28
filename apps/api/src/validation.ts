@@ -10,6 +10,7 @@ import type {
 } from './types.js'
 
 const MAX_MESSAGE_LENGTH = 2000
+const MAX_HISTORY_TURN_LENGTH = 4000
 const MAX_HISTORY_TURNS = 12
 const MAX_DAILY_LOG_ENTRIES = 14
 const MAX_RECENT_PERIODS = 12
@@ -88,7 +89,9 @@ function validateHistory(raw: unknown): ConversationTurn[] | null {
     if (item.role !== 'user' && item.role !== 'assistant') return null
     if (typeof item.content !== 'string') return null
     const content = item.content.trim()
-    if (content.length === 0 || content.length > MAX_MESSAGE_LENGTH) return null
+    const maxLen =
+      item.role === 'assistant' ? MAX_HISTORY_TURN_LENGTH : MAX_MESSAGE_LENGTH
+    if (content.length === 0 || content.length > maxLen) return null
     turns.push({ role: item.role, content })
   }
   return turns

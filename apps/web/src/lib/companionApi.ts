@@ -58,7 +58,8 @@ export async function sendCompanionMessage(
     .slice(-MAX_CONTEXT_HISTORY_TURNS)
     .map((msg) => ({
       role: msg.role,
-      content: msg.content,
+      // Keep outgoing history turns within backend validation caps even for long AI replies.
+      content: msg.content.slice(0, msg.role === 'assistant' ? 4000 : 2000),
     }))
 
   let response: Response
