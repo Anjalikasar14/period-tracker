@@ -24,6 +24,7 @@ export function createEmptyCompanionData(): CompanionStorageData {
   return {
     schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
     permissions: createDefaultCompanionPermissions(),
+    consentCompleted: false,
     messages: [],
   }
 }
@@ -169,6 +170,7 @@ export function loadCompanionData(): {
     data: {
       schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
       permissions: sanitizePermissions(parsed.permissions),
+      consentCompleted: parsed.consentCompleted === true,
       messages: sanitizeMessages(parsed.messages),
     },
     warning: null,
@@ -181,6 +183,7 @@ export function saveCompanionData(
   const capped: CompanionStorageData = {
     schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
     permissions: data.permissions,
+    consentCompleted: data.consentCompleted === true,
     messages: data.messages.slice(-MAX_COMPANION_MESSAGES),
   }
 
@@ -193,15 +196,17 @@ export function saveCompanionData(
 }
 
 /**
- * Clears ONLY chat messages while preserving the user's permission toggles
- * and leaving all unrelated browser keys (including period-tracker-data) untouched.
+ * Clears ONLY chat messages while preserving the user's permission toggles,
+ * explicit consent flag, and all unrelated browser keys (including period-tracker-data).
  */
 export function clearCompanionMessages(
   currentPermissions: CompanionPermissions,
+  consentCompleted = true,
 ): { ok: true } | { ok: false; error: StorageError } {
   return saveCompanionData({
     schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
     permissions: currentPermissions,
+    consentCompleted,
     messages: [],
   })
 }

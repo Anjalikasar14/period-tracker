@@ -36,6 +36,8 @@ export type CompanionMessage = {
 export type CompanionStorageData = {
   schemaVersion: typeof COMPANION_STORAGE_SCHEMA_VERSION
   permissions: CompanionPermissions
+  /** Distinguishes "not yet asked" (false/undefined) from an explicit 0/3 choice (true). */
+  consentCompleted?: boolean
   messages: CompanionMessage[]
 }
 

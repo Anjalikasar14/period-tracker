@@ -31,6 +31,7 @@ import { Badge } from '../ui/Badge'
 import { FloralCluster, LeafSprig, WavyRule } from '../ui/Botanicals'
 import { Card } from '../ui/Card'
 import { CloseIcon, InfoIcon, SparkleIcon } from '../ui/Icons'
+import { AskAIConsentModal } from './AskAIConsentModal'
 
 type AICompanionViewProps = {
   periodRecords: readonly PeriodLogEntry[]
@@ -40,6 +41,7 @@ type AICompanionViewProps = {
   mode?: 'page' | 'drawer'
   isVisible?: boolean
   onClose?: () => void
+  onConsentModalOpenChange?: (isOpen: boolean) => void
 }
 
 const STARTER_PROMPTS = [
@@ -89,11 +91,17 @@ export function AICompanionView({
   mode = 'page',
   isVisible = true,
   onClose,
+  onConsentModalOpenChange,
 }: AICompanionViewProps) {
   const [initialState] = useState(() => loadCompanionData())
   const [permissions, setPermissions] = useState<CompanionPermissions>(
     initialState.data.permissions,
   )
+  const [consentCompleted, setConsentCompleted] = useState<boolean>(
+    initialState.data.consentCompleted === true,
+  )
+  const [isConsentModalOpen, setIsConsentModalOpen] = useState(false)
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null)
   const [messages, setMessages] = useState<CompanionMessage[]>(
     initialState.data.messages,
   )
@@ -156,13 +164,19 @@ export function AICompanionView({
     loggedDaysCount,
   )
 
+  useEffect(() => {
+    onConsentModalOpenChange?.(isConsentModalOpen)
+  }, [isConsentModalOpen, onConsentModalOpenChange])
+
   function persistState(
     nextPermissions: CompanionPermissions,
     nextMessages: CompanionMessage[],
+    nextConsentCompleted: boolean = consentCompleted,
   ) {
     const result = saveCompanionData({
       schemaVersion: 1,
       permissions: nextPermissions,
+      consentCompleted: nextConsentCompleted,
       messages: nextMessages,
     })
     if (result.ok) {
@@ -178,13 +192,15 @@ export function AICompanionView({
       [key]: !permissions[key],
     }
     setPermissions(nextPermissions)
-    persistState(nextPermissions, messages)
+    persistState(nextPermissions, messages, true)
+    setConsentCompleted(true)
   }
 
-  async function submitText(rawText: string) {
-    const trimmed = rawText.trim()
-    if (!trimmed || isSending) return
-
+  async function dispatchMessage(
+    trimmed: string,
+    activePermissions: CompanionPermissions,
+    activeConsentCompleted: boolean,
+  ) {
     setRequestError(null)
     setIsSending(true)
 
@@ -199,10 +215,10 @@ export function AICompanionView({
     const withUser = [...previousMessages, userMessage]
     setMessages(withUser)
     setDraft('')
-    persistState(permissions, withUser)
+    persistState(activePermissions, withUser, activeConsentCompleted)
 
     const filteredContext = buildCompanionContext({
-      permissions,
+      permissions: activePermissions,
       periodRecords,
       cycleSummary,
       logsByDate,
@@ -212,7 +228,7 @@ export function AICompanionView({
     const result = await sendCompanionMessage({
       message: trimmed,
       history: previousMessages,
-      permissions,
+      permissions: activePermissions,
       context: filteredContext,
     })
 
@@ -229,7 +245,7 @@ export function AICompanionView({
       }
       const nextMessages = [...withUser, assistantMessage]
       setMessages(nextMessages)
-      persistState(permissions, nextMessages)
+      persistState(activePermissions, nextMessages, activeConsentCompleted)
     } else {
       setRequestError({
         message: result.message,
@@ -238,6 +254,38 @@ export function AICompanionView({
     }
 
     setIsSending(false)
+  }
+
+  async function submitText(rawText: string) {
+    const trimmed = rawText.trim()
+    if (!trimmed || isSending) return
+
+    // Show the explicit data-sharing privacy check BEFORE sending the first message.
+    if (!consentCompleted) {
+      setPendingMessage(trimmed)
+      setIsConsentModalOpen(true)
+      return
+    }
+
+    await dispatchMessage(trimmed, permissions, true)
+  }
+
+  function handleConfirmConsent(selectedPermissions: CompanionPermissions) {
+    setPermissions(selectedPermissions)
+    setConsentCompleted(true)
+    setIsConsentModalOpen(false)
+    persistState(selectedPermissions, messages, true)
+
+    if (pendingMessage) {
+      const queued = pendingMessage
+      setPendingMessage(null)
+      void dispatchMessage(queued, selectedPermissions, true)
+    }
+  }
+
+  function handleDismissConsent() {
+    setIsConsentModalOpen(false)
+    setPendingMessage(null)
   }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
@@ -253,7 +301,7 @@ export function AICompanionView({
   }
 
   function handleConfirmClearChat() {
-    const result = clearCompanionMessages(permissions)
+    const result = clearCompanionMessages(permissions, consentCompleted)
     setMessages([])
     setRequestError(null)
     setIsConfirmingClear(false)
@@ -397,6 +445,14 @@ export function AICompanionView({
           ? sharedPreview.join(' · ')
           : 'Nothing personal — general education only.'}
       </div>
+
+      <button
+        type="button"
+        onClick={() => setIsConsentModalOpen(true)}
+        className="mt-3 inline-flex min-h-[36px] items-center rounded-full border border-border-strong bg-surface px-3.5 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+      >
+        Review privacy check
+      </button>
     </>
   )
 
@@ -773,6 +829,14 @@ export function AICompanionView({
         </div>
 
         {composerForm}
+
+        <AskAIConsentModal
+          key={isConsentModalOpen ? 'consent-open' : 'consent-closed'}
+          isOpen={isConsentModalOpen}
+          initialPermissions={permissions}
+          onContinue={handleConfirmConsent}
+          onDismiss={handleDismissConsent}
+        />
       </div>
     )
   }
@@ -855,6 +919,14 @@ export function AICompanionView({
           {composerForm}
         </Card>
       </div>
+
+      <AskAIConsentModal
+        key={isConsentModalOpen ? 'consent-open' : 'consent-closed'}
+        isOpen={isConsentModalOpen}
+        initialPermissions={permissions}
+        onContinue={handleConfirmConsent}
+        onDismiss={handleDismissConsent}
+      />
     </div>
   )
 }

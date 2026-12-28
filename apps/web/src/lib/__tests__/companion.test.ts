@@ -164,15 +164,50 @@ describe('AI Period Companion frontend modules', () => {
   })
 
   describe('chat history persistence & isolation', () => {
-    it('defaults all opt-in permissions to false when empty', () => {
+    it('defaults all opt-in permissions to false and consentCompleted to false when empty', () => {
       const loaded = loadCompanionData()
       assert.equal(loaded.warning, null)
+      assert.equal(loaded.data.consentCompleted, false)
       assert.deepEqual(loaded.data.permissions, {
         allowPeriodHistory: false,
         allowDailyLogs: false,
         allowProfile: false,
       })
       assert.deepEqual(loaded.data.messages, [])
+    })
+
+    it('distinguishes consent-not-given from an explicit 0/3 selection across reload and clear chat', () => {
+      const saved = saveCompanionData({
+        schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
+        permissions: createDefaultCompanionPermissions(),
+        consentCompleted: true,
+        messages: [
+          {
+            id: 'c-1',
+            role: 'user',
+            content: 'General cycle question',
+            createdAt: '2026-12-28T10:00:00.000Z',
+          },
+        ],
+      })
+      assert.equal(saved.ok, true)
+
+      const loaded = loadCompanionData()
+      assert.equal(loaded.data.consentCompleted, true)
+      assert.deepEqual(loaded.data.permissions, {
+        allowPeriodHistory: false,
+        allowDailyLogs: false,
+        allowProfile: false,
+      })
+
+      assert.equal(
+        clearCompanionMessages(loaded.data.permissions, loaded.data.consentCompleted)
+          .ok,
+        true,
+      )
+      const afterClear = loadCompanionData()
+      assert.equal(afterClear.data.messages.length, 0)
+      assert.equal(afterClear.data.consentCompleted, true)
     })
 
     it('saves, caps message history, and isolates from period-tracker-data', () => {

@@ -51,9 +51,10 @@ export function FloatingAICompanion({
   const [isTooltipDismissed, setIsTooltipDismissed] = useState<boolean>(() =>
     readTooltipDismissed(),
   )
+  const [isConsentModalOpen, setIsConsentModalOpen] = useState(false)
 
   useDialogFocus({
-    isOpen,
+    isOpen: isOpen && !isConsentModalOpen,
     containerRef: panelRef,
     onClose,
   })
@@ -129,6 +130,7 @@ export function FloatingAICompanion({
             mode="drawer"
             isVisible={isOpen}
             onClose={onClose}
+            onConsentModalOpenChange={setIsConsentModalOpen}
             periodRecords={periodRecords}
             cycleSummary={cycleSummary}
             logsByDate={logsByDate}
