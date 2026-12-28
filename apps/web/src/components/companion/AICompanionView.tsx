@@ -42,6 +42,7 @@ type AICompanionViewProps = {
   isVisible?: boolean
   onClose?: () => void
   onConsentModalOpenChange?: (isOpen: boolean) => void
+  onMessagesCountChange?: (count: number) => void
 }
 
 const STARTER_PROMPTS = [
@@ -92,6 +93,7 @@ export function AICompanionView({
   isVisible = true,
   onClose,
   onConsentModalOpenChange,
+  onMessagesCountChange,
 }: AICompanionViewProps) {
   const [initialState] = useState(() => loadCompanionData())
   const [permissions, setPermissions] = useState<CompanionPermissions>(
@@ -167,6 +169,10 @@ export function AICompanionView({
   useEffect(() => {
     onConsentModalOpenChange?.(isConsentModalOpen)
   }, [isConsentModalOpen, onConsentModalOpenChange])
+
+  useEffect(() => {
+    onMessagesCountChange?.(messages.length)
+  }, [messages.length, onMessagesCountChange])
 
   function persistState(
     nextPermissions: CompanionPermissions,
@@ -478,8 +484,9 @@ export function AICompanionView({
             {messages.length === 1 ? 'chat message' : 'chat messages'}?
           </p>
           <p className="text-[11px] text-ink-secondary">
-            Tumhara period history, daily logs aur permission toggles safe
-            rahenge.
+            This permanently deletes all saved Ask AI conversations from this
+            browser. Your period history, daily logs, profile, and permission
+            choices stay safe.
           </p>
           <div className="flex flex-wrap gap-2">
             <button

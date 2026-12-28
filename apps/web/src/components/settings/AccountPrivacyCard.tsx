@@ -220,8 +220,9 @@ export function AccountPrivacyCard({
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
             Permanently deletes your HerSpace account and all synced periods,
-            daily logs, preferences, and Ask AI permissions from the server.
-            This cannot be undone.
+            daily logs, profile preferences, and Ask AI permission settings from
+            the server, and clears all saved HerSpace data and local Ask AI chat
+            history from this browser. This cannot be undone.
           </p>
 
           {deleteFeedback && (

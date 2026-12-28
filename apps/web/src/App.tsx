@@ -29,16 +29,23 @@ import { CheckIcon, CrescentIcon, InfoIcon, PlusIcon } from './components/ui/Ico
 import { NAV_ITEMS } from './data/mockData'
 import {
   detectLocalMigrationCandidate,
+  forgetUserLocalDataMigrated,
   markUserLocalDataMigrated,
   migrateLocalDataToCloud,
 } from './lib/cloudMigration'
 import {
+  clearAllCloudCycleData,
+  clearAllCloudUserData,
   deleteCloudDailyLogByDate,
   deleteCloudPeriodByStartDate,
   pullCloudSnapshot,
   pushCloudSnapshot,
   requestAccountDeletion,
 } from './lib/cloudSync'
+import {
+  clearAllCompanionData,
+  getCompanionMessageCount,
+} from './lib/companionStorage'
 import {
   computePeriodSelectionDiff,
   expandPeriodsToSortedDates,
@@ -274,6 +281,10 @@ function App() {
   const [isCycleSetupOpen, setIsCycleSetupOpen] = useState(false)
   const [loggerResetKey, setLoggerResetKey] = useState(0)
   const [profileResetKey, setProfileResetKey] = useState(0)
+  const [companionResetKey, setCompanionResetKey] = useState(0)
+  const [companionMessageCount, setCompanionMessageCount] = useState<number>(
+    () => getCompanionMessageCount(),
+  )
 
   const [storageWarning, setStorageWarning] = useState<StorageWarning | null>(
     initialLoad.warning,
@@ -625,10 +636,28 @@ function App() {
     if (!deleted.ok) {
       return deleted
     }
+    const deletedUserId = valid.user.id
     await signOutAuth(null, supabaseConfig)
+    forgetUserLocalDataMigrated(deletedUserId)
     setAuthSession(null)
+    setMigrationCandidate(null)
+    setMigrationMessage(null)
     setSyncState({ status: 'local-only' })
-    handleClearAllData()
+    clearTrackerData()
+    clearAllCompanionData()
+    clearAuxiliaryUiKeys()
+    setPeriodRecords([])
+    setLogsByDate({})
+    setCyclePreferences(createDefaultCyclePreferences(false))
+    setCompanionMessageCount(0)
+    setSavedNotice(null)
+    setStorageWarning(null)
+    setStorageBlockedReason(null)
+    setStorageError(null)
+    setTourDone(false)
+    setLoggerResetKey((count) => count + 1)
+    setProfileResetKey((count) => count + 1)
+    setCompanionResetKey((count) => count + 1)
     return { ok: true }
   }
 
@@ -928,31 +957,127 @@ function App() {
     return { ok: true }
   }
 
-  function handleClearAllData():
-    | { ok: true }
-    | { ok: false; message: string } {
-    const result = clearTrackerData()
+  function clearAuxiliaryUiKeys() {
+    try {
+      window.localStorage.removeItem('herspace-ask-ai-tooltip-dismissed')
+      window.localStorage.removeItem(WELCOME_TOUR_DONE_KEY)
+    } catch {
+      // Non-fatal if browser storage is blocked.
+    }
+  }
+
+  async function handleClearCycleData(): Promise<
+    { ok: true; message?: string } | { ok: false; message: string }
+  > {
+    if (storageBlockedReason) {
+      return {
+        ok: false,
+        message:
+          'Saved browser data is unreadable or from a newer version. Use "Clear all my data" (after downloading a recovery copy if needed).',
+      }
+    }
+
+    const result = saveTrackerData({
+      schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+      periodRecords: [],
+      logsByDate: {},
+      cyclePreferences,
+    })
 
     if (!result.ok) {
       setStorageError(result.error)
       return {
         ok: false,
         message:
-          'Could not erase data from browser storage (storage may be blocked). Your current session data was left intact.',
+          'Could not clear cycle data from browser storage (storage may be blocked). Your current session data was left intact.',
+      }
+    }
+
+    setPeriodRecords([])
+    setLogsByDate({})
+    setSavedNotice(null)
+    setStorageError(null)
+    setLoggerResetKey((count) => count + 1)
+
+    if (authSession && supabaseConfig.configured) {
+      const valid = await ensureValidSession()
+      if (valid) {
+        const cloudRes = await clearAllCloudCycleData(
+          valid.user.id,
+          valid.accessToken,
+          supabaseConfig,
+        )
+        if (!cloudRes.ok) {
+          return {
+            ok: true,
+            message:
+              'Local cycle data was cleared, but synced cloud records could not be deleted right now. Please try again when online.',
+          }
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      message: authSession
+        ? 'Cycle data deleted from this device and your synced cloud account. Your profile, preferences, and Ask AI conversations stay safe.'
+        : 'Cycle data deleted from this browser. Your profile, preferences, and Ask AI conversations stay safe.',
+    }
+  }
+
+  async function handleClearAllData(): Promise<
+    { ok: true; message?: string } | { ok: false; message: string }
+  > {
+    const trackerResult = clearTrackerData()
+    const companionResult = clearAllCompanionData()
+    clearAuxiliaryUiKeys()
+
+    if (!trackerResult.ok || !companionResult.ok) {
+      if (!trackerResult.ok) setStorageError(trackerResult.error)
+      return {
+        ok: false,
+        message:
+          'Could not fully erase data from browser storage (storage may be blocked). Please check your browser privacy settings and try again.',
       }
     }
 
     setPeriodRecords([])
     setLogsByDate({})
     setCyclePreferences(createDefaultCyclePreferences(false))
+    setCompanionMessageCount(0)
     setSavedNotice(null)
     setStorageWarning(null)
     setStorageBlockedReason(null)
     setStorageError(null)
+    setTourDone(false)
     setLoggerResetKey((count) => count + 1)
     setProfileResetKey((count) => count + 1)
+    setCompanionResetKey((count) => count + 1)
 
-    return { ok: true }
+    if (authSession && supabaseConfig.configured) {
+      const valid = await ensureValidSession()
+      if (valid) {
+        const cloudRes = await clearAllCloudUserData(
+          valid.user.id,
+          valid.accessToken,
+          supabaseConfig,
+        )
+        if (!cloudRes.ok) {
+          return {
+            ok: true,
+            message:
+              'All browser data and Ask AI chat history were deleted, but synced cloud data could not be reset right now. Please try again when online.',
+          }
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      message: authSession
+        ? 'All data permanently cleared from this browser and your synced account — profile, periods, daily check-ins, and all Ask AI conversations and permissions.'
+        : 'All data permanently cleared from this browser — profile, periods, daily check-ins, and all Ask AI conversations and permissions.',
+    }
   }
 
   function handleDownloadRawRecoveryCopy() {
@@ -1365,6 +1490,9 @@ function App() {
               <PrivacySettingsCard
                 periodCount={periodRecords.length}
                 symptomLogCount={Object.keys(logsByDate).length}
+                companionMessageCount={companionMessageCount}
+                isSignedIn={Boolean(authSession)}
+                onClearCycleData={handleClearCycleData}
                 onClearAllData={handleClearAllData}
               />
             </div>
@@ -1418,6 +1546,7 @@ function App() {
       {/* Persistent floating Ask AI button & right-side chat panel */}
       {!isCycleSetupOpen && !isWelcomeTourOpen && (
         <FloatingAICompanion
+          key={companionResetKey}
           isOpen={isCompanionOpen}
           onOpen={() => setIsCompanionOpen(true)}
           onClose={() => setIsCompanionOpen(false)}
@@ -1425,6 +1554,7 @@ function App() {
           cycleSummary={cycleSummary}
           logsByDate={logsByDate}
           cyclePreferences={cyclePreferences}
+          onMessagesCountChange={setCompanionMessageCount}
         />
       )}
     </div>

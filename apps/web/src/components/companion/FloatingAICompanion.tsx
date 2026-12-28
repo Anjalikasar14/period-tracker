@@ -36,6 +36,7 @@ type FloatingAICompanionProps = {
   cycleSummary: CycleSummary
   logsByDate: Record<DateString, DailyLogEntry>
   cyclePreferences: CyclePreferences
+  onMessagesCountChange?: (count: number) => void
 }
 
 export function FloatingAICompanion({
@@ -46,6 +47,7 @@ export function FloatingAICompanion({
   cycleSummary,
   logsByDate,
   cyclePreferences,
+  onMessagesCountChange,
 }: FloatingAICompanionProps) {
   const panelRef = useRef<HTMLElement | null>(null)
   const [isTooltipDismissed, setIsTooltipDismissed] = useState<boolean>(() =>
@@ -131,6 +133,7 @@ export function FloatingAICompanion({
             isVisible={isOpen}
             onClose={onClose}
             onConsentModalOpenChange={setIsConsentModalOpen}
+            onMessagesCountChange={onMessagesCountChange}
             periodRecords={periodRecords}
             cycleSummary={cycleSummary}
             logsByDate={logsByDate}

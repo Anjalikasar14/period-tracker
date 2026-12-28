@@ -401,6 +401,101 @@ export async function deleteCloudDailyLogByDate(
   }
 }
 
+/**
+ * Deletes ONLY the authenticated user's cloud cycle records and daily logs.
+ * RLS (`auth.uid() = user_id`) restricts deletion strictly to the caller.
+ * Preserves profile preferences and Ask AI permissions.
+ */
+export async function clearAllCloudCycleData(
+  userId: string,
+  accessToken: string,
+  config: SupabaseConfig = getSupabaseConfig(),
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!config.configured) {
+    return { ok: false, message: 'Cloud sync is not configured.' }
+  }
+  try {
+    const [periodsRes, logsRes] = await Promise.all([
+      supabaseRestFetch(
+        config,
+        accessToken,
+        `period_records?user_id=eq.${encodeURIComponent(userId)}`,
+        { method: 'DELETE' },
+      ),
+      supabaseRestFetch(
+        config,
+        accessToken,
+        `daily_logs?user_id=eq.${encodeURIComponent(userId)}`,
+        { method: 'DELETE' },
+      ),
+    ])
+    if (!periodsRes.ok || !logsRes.ok) {
+      return {
+        ok: false,
+        message: 'Could not clear synced cycle data from the cloud right now.',
+      }
+    }
+    return { ok: true }
+  } catch {
+    return {
+      ok: false,
+      message: 'Network error while clearing synced cycle data from the cloud.',
+    }
+  }
+}
+
+/**
+ * Deletes all synced cloud tracking records and resets profile & AI permissions
+ * to empty defaults for the authenticated user.
+ */
+export async function clearAllCloudUserData(
+  userId: string,
+  accessToken: string,
+  config: SupabaseConfig = getSupabaseConfig(),
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!config.configured) {
+    return { ok: false, message: 'Cloud sync is not configured.' }
+  }
+  const cycleResult = await clearAllCloudCycleData(userId, accessToken, config)
+  if (!cycleResult.ok) return cycleResult
+
+  try {
+    const [profileRes, permsRes] = await Promise.all([
+      supabaseRestFetch(config, accessToken, 'profiles?on_conflict=user_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(
+          profileToRow(userId, createDefaultCyclePreferences(false)),
+        ),
+      }),
+      supabaseRestFetch(
+        config,
+        accessToken,
+        'ai_permissions?on_conflict=user_id',
+        {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(
+            permissionsToRow(userId, createDefaultCompanionPermissions()),
+          ),
+        },
+      ),
+    ])
+    if (!profileRes.ok || !permsRes.ok) {
+      return {
+        ok: false,
+        message: 'Could not reset synced profile and AI permissions right now.',
+      }
+    }
+    return { ok: true }
+  } catch {
+    return {
+      ok: false,
+      message: 'Network error while clearing synced cloud account data.',
+    }
+  }
+}
+
 function resolveApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined
   if (!configured || configured.trim() === '') return ''

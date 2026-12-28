@@ -210,3 +210,22 @@ export function clearCompanionMessages(
     messages: [],
   })
 }
+
+/**
+ * Completely removes the Ask AI localStorage key (chat history, permissions,
+ * and consent flag) without touching period-tracker-data or unrelated keys.
+ */
+export function clearAllCompanionData():
+  | { ok: true }
+  | { ok: false; error: StorageError } {
+  try {
+    window.localStorage.removeItem(COMPANION_STORAGE_KEY)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: classifyError(error) }
+  }
+}
+
+export function getCompanionMessageCount(): number {
+  return loadCompanionData().data.messages.length
+}

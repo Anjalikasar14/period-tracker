@@ -36,6 +36,19 @@ export function markUserLocalDataMigrated(userId: string): void {
   }
 }
 
+export function forgetUserLocalDataMigrated(userId: string): void {
+  try {
+    const next = readMigratedUserIds().filter((id) => id !== userId)
+    if (next.length === 0) {
+      window.localStorage.removeItem(MIGRATED_USERS_KEY)
+    } else {
+      window.localStorage.setItem(MIGRATED_USERS_KEY, JSON.stringify(next))
+    }
+  } catch {
+    // Non-fatal if browser storage is blocked.
+  }
+}
+
 /**
  * Safely detects & validates existing local browser tracking records eligible
  * for one-time migration into an authenticated HerSpace cloud account.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import {
+  clearAllCloudCycleData,
+  clearAllCloudUserData,
   dailyLogToRow,
   periodToRow,
   permissionsToRow,
@@ -14,6 +16,7 @@ import {
 import {
   MIGRATED_USERS_KEY,
   detectLocalMigrationCandidate,
+  forgetUserLocalDataMigrated,
   hasUserMigratedLocalData,
   migrateLocalDataToCloud,
 } from '../cloudMigration.ts'
@@ -214,6 +217,47 @@ describe('HerSpace Auth, Cloud Sync & Local Migration', () => {
         assert.equal(hasUserMigratedLocalData('u-42'), true)
         assert.ok(mock.store.get(MIGRATED_USERS_KEY)?.includes('u-42'))
         assert.equal(detectLocalMigrationCandidate('u-42', '2026-12-28'), null)
+
+        // Deleting an account forgets its migration marker cleanly.
+        forgetUserLocalDataMigrated('u-42')
+        assert.equal(hasUserMigratedLocalData('u-42'), false)
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    })
+
+    it('scopes cloud cycle deletion vs full cloud user reset accurately', async () => {
+      const calls: { method: string; url: string }[] = []
+      const originalFetch = globalThis.fetch
+
+      try {
+        globalThis.fetch = async (url, init) => {
+          calls.push({ method: init?.method ?? 'GET', url: String(url) })
+          return new Response(null, { status: 204 })
+        }
+
+        const cfg = {
+          url: 'https://abc.supabase.co',
+          anonKey: 'anon',
+          configured: true as const,
+        }
+
+        // Clear cycle data ONLY deletes period_records and daily_logs.
+        const cycleRes = await clearAllCloudCycleData('u-1', 'jwt', cfg)
+        assert.equal(cycleRes.ok, true)
+        assert.equal(calls.length, 2)
+        assert.ok(calls.some((c) => c.method === 'DELETE' && c.url.includes('period_records')))
+        assert.ok(calls.some((c) => c.method === 'DELETE' && c.url.includes('daily_logs')))
+        assert.ok(!calls.some((c) => c.url.includes('profiles') || c.url.includes('ai_permissions')))
+
+        // Clear all cloud data deletes records AND resets profiles + ai_permissions.
+        calls.length = 0
+        const allRes = await clearAllCloudUserData('u-1', 'jwt', cfg)
+        assert.equal(allRes.ok, true)
+        assert.ok(calls.some((c) => c.method === 'DELETE' && c.url.includes('period_records')))
+        assert.ok(calls.some((c) => c.method === 'DELETE' && c.url.includes('daily_logs')))
+        assert.ok(calls.some((c) => c.method === 'POST' && c.url.includes('profiles')))
+        assert.ok(calls.some((c) => c.method === 'POST' && c.url.includes('ai_permissions')))
       } finally {
         globalThis.fetch = originalFetch
       }

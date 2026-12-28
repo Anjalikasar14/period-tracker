@@ -6,8 +6,10 @@ import {
   describeIncludedContext,
 } from '../companionContext.ts'
 import {
+  clearAllCompanionData,
   clearCompanionMessages,
   createDefaultCompanionPermissions,
+  getCompanionMessageCount,
   loadCompanionData,
   saveCompanionData,
 } from '../companionStorage.ts'
@@ -244,6 +246,46 @@ describe('AI Period Companion frontend modules', () => {
       const afterClear = loadCompanionData()
       assert.equal(afterClear.data.messages.length, 0)
       assert.equal(afterClear.data.permissions.allowPeriodHistory, true)
+      assert.equal(mock.store.get('period-tracker-data'), '{"schemaVersion":4}')
+    })
+
+    it('clears all Ask AI data (messages, permissions, consent) without touching unrelated keys', () => {
+      mock.store.set('unrelated-app-key', 'keep-me')
+      mock.store.set('period-tracker-data', '{"schemaVersion":4}')
+      saveCompanionData({
+        schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
+        permissions: {
+          allowPeriodHistory: true,
+          allowDailyLogs: true,
+          allowProfile: false,
+        },
+        consentCompleted: true,
+        messages: [
+          {
+            id: 'del-1',
+            role: 'user',
+            content: 'Private message',
+            createdAt: '2026-12-28T10:00:00.000Z',
+          },
+        ],
+      })
+      assert.equal(getCompanionMessageCount(), 1)
+
+      const cleared = clearAllCompanionData()
+      assert.equal(cleared.ok, true)
+      assert.equal(mock.store.get(COMPANION_STORAGE_KEY), undefined)
+      assert.equal(getCompanionMessageCount(), 0)
+
+      const afterReload = loadCompanionData()
+      assert.equal(afterReload.data.messages.length, 0)
+      assert.equal(afterReload.data.consentCompleted, false)
+      assert.deepEqual(afterReload.data.permissions, {
+        allowPeriodHistory: false,
+        allowDailyLogs: false,
+        allowProfile: false,
+      })
+
+      assert.equal(mock.store.get('unrelated-app-key'), 'keep-me')
       assert.equal(mock.store.get('period-tracker-data'), '{"schemaVersion":4}')
     })
 
