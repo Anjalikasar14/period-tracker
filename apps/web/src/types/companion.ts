@@ -98,6 +98,8 @@ export type CompanionChatResult =
   | {
       ok: false
       code:
+        | 'UNAUTHORIZED'
+        | 'AUTH_NOT_CONFIGURED'
         | 'PROVIDER_NOT_CONFIGURED'
         | 'RATE_LIMITED'
         | 'NETWORK_ERROR'

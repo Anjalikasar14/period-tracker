@@ -21,25 +21,44 @@ import {
 import { Card } from '../ui/Card'
 import { CheckIcon, InfoIcon } from '../ui/Icons'
 
+type LocalDataCounts = {
+  periodCount: number
+  dailyLogCount: number
+  journalCount: number
+}
+
 type AuthViewProps = {
   initialMode?: AuthFormMode
   recoverySession?: AuthSession | null
+  noticeMessage?: string | null
+  localDataCounts?: LocalDataCounts
+  onModeChange?: (mode: AuthFormMode) => void
   onAuthenticated: (session: AuthSession) => void
+  onRegisteredWithSession?: (session: AuthSession) => void
+  onNeedsEmailVerification?: (email: string) => void
   onPasswordResetDone: () => void
-  onContinueLocal: () => void
 }
 
 export function AuthView({
   initialMode = 'login',
   recoverySession = null,
+  noticeMessage = null,
+  localDataCounts,
+  onModeChange,
   onAuthenticated,
+  onRegisteredWithSession,
+  onNeedsEmailVerification,
   onPasswordResetDone,
-  onContinueLocal,
 }: AuthViewProps) {
   const supabaseConfig = getSupabaseConfig()
-  const [mode, setMode] = useState<AuthFormMode>(
+  const [localMode, setLocalMode] = useState<AuthFormMode>(
     recoverySession ? 'reset' : initialMode,
   )
+  const mode: AuthFormMode = recoverySession
+    ? 'reset'
+    : onModeChange
+      ? initialMode
+      : localMode
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -51,12 +70,18 @@ export function AuthView({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  const totalLocalItems =
+    (localDataCounts?.periodCount ?? 0) +
+    (localDataCounts?.dailyLogCount ?? 0) +
+    (localDataCounts?.journalCount ?? 0)
+
   function switchMode(nextMode: AuthFormMode) {
-    setMode(nextMode)
+    setLocalMode(nextMode)
     setErrorMessage(null)
     setSuccessMessage(null)
     setShowPassword(false)
     setShowConfirmPassword(false)
+    onModeChange?.(nextMode)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -128,12 +153,17 @@ export function AuthView({
       }
 
       if (res.data.session) {
-        onAuthenticated(res.data.session)
+        if (onRegisteredWithSession) {
+          onRegisteredWithSession(res.data.session)
+        } else {
+          onAuthenticated(res.data.session)
+        }
         return
       }
 
+      onNeedsEmailVerification?.(email.trim().toLowerCase())
       setSuccessMessage(
-        'Account created ♡ Please check your email inbox to confirm your address before signing in.',
+        'Account created ♡ Please check your email inbox and click the verification link before signing in. Once verified, sign in here to finish your optional setup.',
       )
       setPassword('')
       setConfirmPassword('')
@@ -194,7 +224,7 @@ export function AuthView({
       setPassword('')
       setConfirmPassword('')
       onPasswordResetDone()
-      setMode('login')
+      setLocalMode('login')
     }
   }
 
@@ -205,10 +235,10 @@ export function AuthView({
           tone="pink"
           className="pointer-events-none absolute -top-1 left-10 hidden h-3.5 w-20 -rotate-2 opacity-85 sm:block"
         />
-        <BotanicalCorner className="pointer-events-none absolute -top-1 right-0 h-24 w-28 opacity-80" />
+        <BotanicalCorner className="pointer-events-none absolute -top-1 right-0 h-20 w-24 opacity-55 sm:h-24 sm:w-28 sm:opacity-80" />
 
         {/* Brand header */}
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex items-center gap-3 pr-14 sm:pr-0">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-petal-pink/85 ring-1 ring-dusty-200">
             <WhiteBlossom className="h-7 w-7" />
           </div>
@@ -237,35 +267,89 @@ export function AuthView({
                     : 'Choose a new password'}
             </h1>
             {!supabaseConfig.configured && (
-              <Badge variant="butter">Local mode</Badge>
+              <Badge variant="butter">Setup required</Badge>
             )}
           </div>
           <p className="text-xs leading-relaxed text-ink-secondary sm:text-sm">
             {mode === 'login'
-              ? 'Sign in to sync your periods, daily check-ins, and preferences across devices.'
+              ? 'Sign in to access your private periods, daily check-ins, journal, insights, and Ask AI.'
               : mode === 'register'
-                ? 'A little space to understand yourself — private, calm, and synced securely.'
+                ? 'A little space to understand yourself — private, calm, and synced securely to your account.'
                 : mode === 'forgot'
                   ? 'Enter your account email and we’ll send a secure reset link.'
                   : 'Enter a new password for your HerSpace account.'}
           </p>
         </div>
 
+        {/* Expired session or auth notice banner */}
+        {noticeMessage && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-dusty-300 bg-dusty-50/90 px-4 py-3 text-xs leading-relaxed text-burgundy-700"
+          >
+            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>{noticeMessage}</p>
+          </div>
+        )}
+
         {/* Honest notice when Supabase env vars are not yet configured */}
         {!supabaseConfig.configured && (
           <div
-            role="status"
-            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-sage-200 bg-sage-50/85 px-4 py-3 text-xs leading-relaxed text-sage-800"
+            role="alert"
+            className="mt-4 space-y-2.5 rounded-2xl border border-dusty-300 bg-dusty-50/75 px-4 py-3.5 text-xs leading-relaxed text-ink-secondary"
           >
-            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-sage-700" />
+            <div className="flex items-start gap-2">
+              <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-burgundy-700" />
+              <p className="font-semibold text-burgundy-700">
+                Authentication requires Supabase setup
+              </p>
+            </div>
             <p>
-              <strong>Cloud accounts aren&apos;t connected yet.</strong> Add{' '}
-              <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> to{' '}
-              <code className="font-mono">apps/web/.env</code> to enable real
-              multi-device accounts. No fake login is shown — you can continue
-              using HerSpace privately on this device.
+              Sign-in is required before accessing HerSpace, and no fake login
+              or fallback to the dashboard is allowed. To enable real accounts:
             </p>
+            <ol className="list-decimal space-y-1 pl-5 text-[11px] break-words">
+              <li>
+                Add{' '}
+                <code className="font-mono break-all">VITE_SUPABASE_URL</code>{' '}
+                and{' '}
+                <code className="font-mono break-all">
+                  VITE_SUPABASE_ANON_KEY
+                </code>{' '}
+                to <code className="font-mono break-all">apps/web/.env</code>.
+              </li>
+              <li>
+                Add <code className="font-mono break-all">SUPABASE_URL</code>,{' '}
+                <code className="font-mono break-all">SUPABASE_ANON_KEY</code>,
+                and{' '}
+                <code className="font-mono break-all">
+                  SUPABASE_SERVICE_ROLE_KEY
+                </code>{' '}
+                to <code className="font-mono break-all">apps/api/.env</code>.
+              </li>
+              <li>
+                Apply{' '}
+                <code className="font-mono break-all">
+                  supabase/migrations/001_initial_herspace_schema.sql
+                </code>{' '}
+                in your Supabase SQL editor, then restart the dev servers.
+              </li>
+            </ol>
+            {totalLocalItems > 0 ? (
+              <p className="rounded-xl border border-sage-200 bg-sage-50/85 px-3 py-2 text-[11px] text-sage-800">
+                Your existing local data on this device is safely preserved and
+                has <strong>not</strong> been deleted ({totalLocalItems}{' '}
+                {totalLocalItems === 1 ? 'entry' : 'entries'} kept privately in
+                this browser). After you configure Supabase and sign in,
+                HerSpace will offer a safe, opt-in migration prompt.
+              </p>
+            ) : (
+              <p className="text-[11px] text-ink-muted">
+                Any existing local tracking records remain safely preserved in
+                this browser and will be offered for opt-in migration once you
+                sign in.
+              </p>
+            )}
           </div>
         )}
 
@@ -519,15 +603,11 @@ export function AuthView({
           )}
         </div>
 
-        {/* Always allow private local-first access */}
-        <div className="mt-5 border-t border-border-soft pt-4 text-center">
-          <button
-            type="button"
-            onClick={onContinueLocal}
-            className="min-h-[40px] rounded-full border border-border-strong bg-surface px-5 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
-          >
-            Continue privately on this device
-          </button>
+        {/* Privacy assurance note (mandatory authentication — no dashboard bypass) */}
+        <div className="mt-5 border-t border-border-soft pt-4 text-center text-[11px] leading-relaxed text-ink-muted">
+          Protected routes stay hidden until you sign in. Your cycle history,
+          daily check-ins, journal notes, and Ask AI never load before
+          authentication.
         </div>
       </Card>
     </div>

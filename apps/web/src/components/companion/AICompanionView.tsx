@@ -41,6 +41,8 @@ type AICompanionViewProps = {
   cycleSummary: CycleSummary
   logsByDate: Record<DateString, DailyLogEntry>
   cyclePreferences: CyclePreferences
+  accessToken?: string | null
+  onUnauthorized?: () => void
   mode?: 'page' | 'drawer'
   isVisible?: boolean
   onClose?: () => void
@@ -96,6 +98,8 @@ export function AICompanionView({
   cycleSummary,
   logsByDate,
   cyclePreferences,
+  accessToken = null,
+  onUnauthorized,
   mode = 'page',
   isVisible = true,
   onClose,
@@ -305,6 +309,7 @@ export function AICompanionView({
     })
 
     const result = await sendCompanionMessage({
+      accessToken,
       message: trimmed,
       history: previousMessages,
       permissions: activePermissions,
@@ -338,6 +343,9 @@ export function AICompanionView({
         currentThreadId,
       )
     } else {
+      if (result.code === 'UNAUTHORIZED') {
+        onUnauthorized?.()
+      }
       setRequestError({
         message: result.message,
         safetyMessage: result.safetyNotice?.message ?? null,

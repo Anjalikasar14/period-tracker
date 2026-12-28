@@ -218,6 +218,33 @@ export function createCompanionServer(deps: CompanionAppDependencies): http.Serv
         return
       }
 
+      if (!supabaseAuth.isConfigured) {
+        sendJson(res, 503, {
+          code: 'AUTH_NOT_CONFIGURED',
+          message:
+            'Authentication is not configured on the server yet. Set SUPABASE_URL and SUPABASE_ANON_KEY in apps/api/.env.',
+        })
+        return
+      }
+
+      const token = extractBearerToken(req.headers.authorization)
+      if (!token) {
+        sendJson(res, 401, {
+          code: 'UNAUTHORIZED',
+          message: 'Please sign in before using Ask AI.',
+        })
+        return
+      }
+
+      const verified = await supabaseAuth.verifyAccessToken(token)
+      if (!verified.ok) {
+        sendJson(res, verified.statusCode, {
+          code: verified.code,
+          message: verified.message,
+        })
+        return
+      }
+
       const contentType = req.headers['content-type']
       if (
         contentType &&

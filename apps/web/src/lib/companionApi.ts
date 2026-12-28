@@ -44,6 +44,7 @@ export async function fetchCompanionStatus(): Promise<CompanionStatusResponse> {
 }
 
 type SendMessageInput = {
+  accessToken: string | null
   message: string
   history: readonly CompanionMessage[]
   permissions: CompanionPermissions
@@ -62,11 +63,18 @@ export async function sendCompanionMessage(
       content: msg.content.slice(0, msg.role === 'assistant' ? 4000 : 2000),
     }))
 
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (input.accessToken) {
+    headers.Authorization = `Bearer ${input.accessToken}`
+  }
+
   let response: Response
   try {
     response = await fetch(`${baseUrl}/api/companion/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         message: input.message,
         history: compactHistory,
@@ -121,6 +129,8 @@ export async function sendCompanionMessage(
 
   const rawCode = typeof payload.code === 'string' ? payload.code : 'UNKNOWN'
   const mappedCode =
+    rawCode === 'UNAUTHORIZED' ||
+    rawCode === 'AUTH_NOT_CONFIGURED' ||
     rawCode === 'PROVIDER_NOT_CONFIGURED' ||
     rawCode === 'RATE_LIMITED' ||
     rawCode === 'VALIDATION_ERROR' ||

@@ -14,6 +14,7 @@ type AccountPrivacyCardProps = {
   onSignOut: () => void
   onSignOutAllDevices?: () => void
   onOpenWelcomeTour: () => void
+  onRestartOnboarding?: () => void
   onOpenAskAI: () => void
   onOpenFaqs?: () => void
   onOpenSettings?: () => void
@@ -34,6 +35,7 @@ export function AccountPrivacyCard({
   onSignOut,
   onSignOutAllDevices,
   onOpenWelcomeTour,
+  onRestartOnboarding,
   onOpenAskAI,
   onOpenFaqs,
   onOpenSettings,
@@ -224,6 +226,15 @@ export function AccountPrivacyCard({
           >
             Take the welcome tour
           </button>
+          {onRestartOnboarding && (
+            <button
+              type="button"
+              onClick={onRestartOnboarding}
+              className="min-h-[40px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
+            >
+              Edit setup answers
+            </button>
+          )}
           {onOpenFaqs && (
             <button
               type="button"

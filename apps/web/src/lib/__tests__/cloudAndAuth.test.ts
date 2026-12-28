@@ -20,6 +20,16 @@ import {
   hasUserMigratedLocalData,
   migrateLocalDataToCloud,
 } from '../cloudMigration.ts'
+import {
+  clearAllOnboardingRecords,
+  clearOnboardingRecord,
+  consumePendingOnboardingAfterSignup,
+  getOnboardingRecord,
+  hasFinishedOnboarding,
+  markPendingOnboardingAfterSignup,
+  saveOnboardingRecord,
+} from '../onboardingStorage.ts'
+import { parseRoute, resolveEffectiveRoute, routeToPath } from '../routing.ts'
 import { TRACKER_STORAGE_KEY, createDefaultCyclePreferences } from '../storage.ts'
 import {
   getPasswordStrength,
@@ -265,6 +275,129 @@ describe('HerSpace Auth, Cloud Sync & Local Migration', () => {
       } finally {
         globalThis.fetch = originalFetch
       }
+    })
+  })
+
+  describe('mandatory route protection & onboarding persistence', () => {
+    it('redirects unauthenticated direct access on every protected route to /login', () => {
+      const protectedPaths = [
+        '/',
+        '/dashboard',
+        '/calendar',
+        '/history',
+        '/insights',
+        '/profile',
+        '/settings',
+        '/faqs',
+        '/ask-ai',
+        '/onboarding',
+        '/reset-password',
+      ]
+      for (const path of protectedPaths) {
+        const resolved = resolveEffectiveRoute({
+          pathname: path,
+          hasSession: false,
+          hasRecoverySession: false,
+          shouldOfferOnboarding: false,
+        })
+        assert.deepEqual(
+          resolved,
+          { kind: 'auth', mode: 'login' },
+          `Expected ${path} to redirect unauthenticated visitor to /login`,
+        )
+      }
+
+      // Public auth routes stay accessible when signed out.
+      assert.deepEqual(
+        resolveEffectiveRoute({
+          pathname: '/register',
+          hasSession: false,
+          hasRecoverySession: false,
+          shouldOfferOnboarding: false,
+        }),
+        { kind: 'auth', mode: 'register' },
+      )
+      assert.deepEqual(
+        resolveEffectiveRoute({
+          pathname: '/forgot-password',
+          hasSession: false,
+          hasRecoverySession: false,
+          shouldOfferOnboarding: false,
+        }),
+        { kind: 'auth', mode: 'forgot' },
+      )
+
+      // Recovery token always routes to reset-password.
+      assert.deepEqual(
+        resolveEffectiveRoute({
+          pathname: '/dashboard',
+          hasSession: false,
+          hasRecoverySession: true,
+          shouldOfferOnboarding: false,
+        }),
+        { kind: 'auth', mode: 'reset' },
+      )
+
+      // Authenticated users visiting auth routes land on Dashboard or Onboarding.
+      assert.deepEqual(
+        resolveEffectiveRoute({
+          pathname: '/login',
+          hasSession: true,
+          hasRecoverySession: false,
+          shouldOfferOnboarding: false,
+        }),
+        { kind: 'app', nav: 'dashboard' },
+      )
+      assert.deepEqual(
+        resolveEffectiveRoute({
+          pathname: '/login',
+          hasSession: true,
+          hasRecoverySession: false,
+          shouldOfferOnboarding: true,
+        }),
+        { kind: 'onboarding' },
+      )
+      assert.equal(routeToPath(parseRoute('/insights')), '/insights')
+      assert.equal(routeToPath(parseRoute('/calendar')), '/dashboard')
+      assert.equal(routeToPath(parseRoute('/ask-ai')), '/ask-ai')
+    })
+
+    it('persists optional onboarding per user without inventing defaults and supports post-verification signup trigger', () => {
+      assert.equal(hasFinishedOnboarding('user-a'), false)
+      saveOnboardingRecord('user-a', {
+        status: 'skipped',
+        goals: [],
+        lastPeriodUnknown: false,
+        cycleLengthUnsure: false,
+        dailyRemindersOptIn: null,
+        reminderNotificationPermission: null,
+        updatedAt: '2026-12-28T10:00:00.000Z',
+      })
+      assert.equal(hasFinishedOnboarding('user-a'), true)
+      assert.equal(hasFinishedOnboarding('user-b'), false)
+      assert.equal(getOnboardingRecord('user-a')?.dailyRemindersOptIn, null)
+
+      markPendingOnboardingAfterSignup('NewUser@Example.com')
+      assert.equal(consumePendingOnboardingAfterSignup('other@example.com'), false)
+      assert.equal(consumePendingOnboardingAfterSignup('newuser@example.com'), true)
+      // Consumed once — must not re-trigger on subsequent logins.
+      assert.equal(consumePendingOnboardingAfterSignup('newuser@example.com'), false)
+
+      clearOnboardingRecord('user-a')
+      assert.equal(hasFinishedOnboarding('user-a'), false)
+
+      saveOnboardingRecord('user-b', {
+        status: 'completed',
+        goals: ['track_cycle', 'use_ask_ai'],
+        lastPeriodUnknown: true,
+        cycleLengthUnsure: true,
+        dailyRemindersOptIn: false,
+        reminderNotificationPermission: null,
+        updatedAt: '2026-12-28T10:05:00.000Z',
+      })
+      assert.equal(hasFinishedOnboarding('user-b'), true)
+      clearAllOnboardingRecords()
+      assert.equal(hasFinishedOnboarding('user-b'), false)
     })
   })
 })

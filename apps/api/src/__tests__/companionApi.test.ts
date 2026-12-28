@@ -350,72 +350,196 @@ describe('apps/api companion modules', () => {
   })
 
   describe('HTTP integration', () => {
-    it('returns health and honest unconfigured 503 status without faking AI responses, preserving urgent safetyNotice', async () => {
-      await withServer(createUnconfiguredProvider(), undefined, async (baseUrl) => {
-        const health = await fetch(`${baseUrl}/api/health`)
-        assert.equal(health.status, 200)
-        assert.equal(health.headers.get('x-content-type-options'), 'nosniff')
-        assert.equal(health.headers.get('x-frame-options'), 'DENY')
-        assert.equal(health.headers.get('cache-control'), 'no-store')
-
-        const statusRes = await fetch(`${baseUrl}/api/companion/status`)
-        assert.equal(statusRes.status, 200)
-        const statusJson = (await statusRes.json()) as {
-          configured: boolean
-          provider: string
+    const validAuthAdapter: SupabaseAuthAdapter = {
+      isConfigured: true,
+      canDeleteAccounts: false,
+      async verifyAccessToken(token) {
+        if (token === 'valid-test-jwt') {
+          return { ok: true, user: { id: 'test-user-1', email: 'test@example.com' } }
         }
-        assert.equal(statusJson.configured, false)
-        assert.equal(statusJson.provider, 'none')
+        return {
+          ok: false,
+          statusCode: 401,
+          code: 'UNAUTHORIZED',
+          message: 'Your session is invalid or expired. Please sign in again.',
+        }
+      },
+      async deleteUser() {
+        return {
+          ok: false,
+          statusCode: 503,
+          code: 'ACCOUNT_DELETE_NOT_CONFIGURED',
+          message: 'unconfigured',
+        }
+      },
+    }
 
-        const chatRes = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: 'I am soaking through a pad every hour',
-            permissions: {
-              allowPeriodHistory: false,
-              allowDailyLogs: false,
-              allowProfile: false,
+    it('rejects unauthenticated, invalid-token, and unconfigured-auth chat requests (401 / 503)', async () => {
+      const unconfiguredAuth: SupabaseAuthAdapter = {
+        isConfigured: false,
+        canDeleteAccounts: false,
+        async verifyAccessToken() {
+          return {
+            ok: false,
+            statusCode: 503,
+            code: 'AUTH_NOT_CONFIGURED',
+            message: 'unconfigured',
+          }
+        },
+        async deleteUser() {
+          return {
+            ok: false,
+            statusCode: 503,
+            code: 'ACCOUNT_DELETE_NOT_CONFIGURED',
+            message: 'unconfigured',
+          }
+        },
+      }
+
+      await withServer(
+        createUnconfiguredProvider(),
+        undefined,
+        async (baseUrl) => {
+          const res = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: 'Hello',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: false,
+              },
+            }),
+          })
+          assert.equal(res.status, 503)
+          const json = (await res.json()) as { code: string }
+          assert.equal(json.code, 'AUTH_NOT_CONFIGURED')
+        },
+        unconfiguredAuth,
+      )
+
+      await withServer(
+        createUnconfiguredProvider(),
+        undefined,
+        async (baseUrl) => {
+          const missing = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: 'Hello',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: false,
+              },
+            }),
+          })
+          assert.equal(missing.status, 401)
+
+          const bad = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer expired-jwt',
             },
-            history: [],
-          }),
-        })
-        assert.equal(chatRes.status, 503)
-        const chatJson = (await chatRes.json()) as {
-          code: string
-          safetyNotice: { level: string } | null
-        }
-        assert.equal(chatJson.code, 'PROVIDER_NOT_CONFIGURED')
-        assert.equal(chatJson.safetyNotice?.level, 'urgent')
-      })
+            body: JSON.stringify({
+              message: 'Hello',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: false,
+              },
+            }),
+          })
+          assert.equal(bad.status, 401)
+        },
+        validAuthAdapter,
+      )
+    })
+
+    it('returns health and honest unconfigured 503 status without faking AI responses, preserving urgent safetyNotice', async () => {
+      await withServer(
+        createUnconfiguredProvider(),
+        undefined,
+        async (baseUrl) => {
+          const health = await fetch(`${baseUrl}/api/health`)
+          assert.equal(health.status, 200)
+          assert.equal(health.headers.get('x-content-type-options'), 'nosniff')
+          assert.equal(health.headers.get('x-frame-options'), 'DENY')
+          assert.equal(health.headers.get('cache-control'), 'no-store')
+
+          const statusRes = await fetch(`${baseUrl}/api/companion/status`)
+          assert.equal(statusRes.status, 200)
+          const statusJson = (await statusRes.json()) as {
+            configured: boolean
+            provider: string
+          }
+          assert.equal(statusJson.configured, false)
+          assert.equal(statusJson.provider, 'none')
+
+          const chatRes = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer valid-test-jwt',
+            },
+            body: JSON.stringify({
+              message: 'I am soaking through a pad every hour',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: false,
+              },
+              history: [],
+            }),
+          })
+          assert.equal(chatRes.status, 503)
+          const chatJson = (await chatRes.json()) as {
+            code: string
+            safetyNotice: { level: string } | null
+          }
+          assert.equal(chatJson.code, 'PROVIDER_NOT_CONFIGURED')
+          assert.equal(chatJson.safetyNotice?.level, 'urgent')
+        },
+        validAuthAdapter,
+      )
     })
 
     it('enforces CORS allowlist on preflight and rejects non-JSON Content-Type with 415', async () => {
-      await withServer(createUnconfiguredProvider(), undefined, async (baseUrl) => {
-        const allowed = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'OPTIONS',
-          headers: { Origin: 'http://localhost:5173' },
-        })
-        assert.equal(allowed.status, 204)
-        assert.equal(
-          allowed.headers.get('access-control-allow-origin'),
-          'http://localhost:5173',
-        )
+      await withServer(
+        createUnconfiguredProvider(),
+        undefined,
+        async (baseUrl) => {
+          const allowed = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'OPTIONS',
+            headers: { Origin: 'http://localhost:5173' },
+          })
+          assert.equal(allowed.status, 204)
+          assert.equal(
+            allowed.headers.get('access-control-allow-origin'),
+            'http://localhost:5173',
+          )
 
-        const disallowed = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'OPTIONS',
-          headers: { Origin: 'https://evil.example' },
-        })
-        assert.equal(disallowed.status, 204)
-        assert.equal(disallowed.headers.get('access-control-allow-origin'), null)
+          const disallowed = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'OPTIONS',
+            headers: { Origin: 'https://evil.example' },
+          })
+          assert.equal(disallowed.status, 204)
+          assert.equal(disallowed.headers.get('access-control-allow-origin'), null)
 
-        const wrongType = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: 'hello',
-        })
-        assert.equal(wrongType.status, 415)
-      })
+          const wrongType = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/plain',
+              Authorization: 'Bearer valid-test-jwt',
+            },
+            body: 'hello',
+          })
+          assert.equal(wrongType.status, 415)
+        },
+        validAuthAdapter,
+      )
     })
 
     it('stops sending personal context immediately after consent revocation', async () => {
@@ -431,49 +555,60 @@ describe('apps/api companion modules', () => {
         },
       }
 
-      await withServer(fakeProvider, undefined, async (baseUrl) => {
-        const context = {
-          profile: {
-            displayName: 'REVOKABLE_NAME',
-            usualCycleLengthDays: 28,
-            usualPeriodDurationDays: 5,
-            regularity: 'regular',
-            heightSummary: null,
-            weightSummary: null,
-          },
-        }
-        await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: 'First question',
-            permissions: {
-              allowPeriodHistory: false,
-              allowDailyLogs: false,
-              allowProfile: true,
+      await withServer(
+        fakeProvider,
+        undefined,
+        async (baseUrl) => {
+          const context = {
+            profile: {
+              displayName: 'REVOKABLE_NAME',
+              usualCycleLengthDays: 28,
+              usualPeriodDurationDays: 5,
+              regularity: 'regular',
+              heightSummary: null,
+              weightSummary: null,
             },
-            context,
-          }),
-        })
-        await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: 'Second question after revoking',
-            permissions: {
-              allowPeriodHistory: false,
-              allowDailyLogs: false,
-              allowProfile: false,
+          }
+          await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer valid-test-jwt',
             },
-            context,
-          }),
-        })
+            body: JSON.stringify({
+              message: 'First question',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: true,
+              },
+              context,
+            }),
+          })
+          await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer valid-test-jwt',
+            },
+            body: JSON.stringify({
+              message: 'Second question after revoking',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: false,
+              },
+              context,
+            }),
+          })
 
-        assert.equal(prompts.length, 2)
-        assert.ok(prompts[0].includes('REVOKABLE_NAME'))
-        assert.ok(!prompts[1].includes('REVOKABLE_NAME'))
-        assert.ok(prompts[1].includes('ALLOWED USER CONTEXT: None'))
-      })
+          assert.equal(prompts.length, 2)
+          assert.ok(prompts[0].includes('REVOKABLE_NAME'))
+          assert.ok(!prompts[1].includes('REVOKABLE_NAME'))
+          assert.ok(prompts[1].includes('ALLOWED USER CONTEXT: None'))
+        },
+        validAuthAdapter,
+      )
     })
 
     it('filters unauthorized context before reaching the AI provider and returns structured reply', async () => {
@@ -493,13 +628,17 @@ describe('apps/api companion modules', () => {
         },
       }
 
-      await withServer(fakeProvider, undefined, async (baseUrl) => {
-        const res = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Origin: 'http://localhost:5173',
-          },
+      await withServer(
+        fakeProvider,
+        undefined,
+        async (baseUrl) => {
+          const res = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: 'http://localhost:5173',
+              Authorization: 'Bearer valid-test-jwt',
+            },
           body: JSON.stringify({
             message: 'Why do cramps happen?',
             permissions: {
@@ -562,7 +701,9 @@ describe('apps/api companion modules', () => {
         assert.ok(!prompt.includes('SECRET_NAME_MUST_NOT_LEAK'))
         assert.ok(!prompt.includes('totalLoggedPeriods'))
         assert.ok(prompt.includes('cramps'))
-      })
+        },
+        validAuthAdapter,
+      )
     })
 
     it('returns 400 on invalid payloads, 413 on oversized bodies, and 429 when rate limited', async () => {
@@ -577,35 +718,49 @@ describe('apps/api companion modules', () => {
       }
       const tightLimiter = new RateLimiter(2, 60000)
 
-      await withServer(fakeProvider, tightLimiter, async (baseUrl) => {
-        const badRes = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: '' }),
-        })
-        assert.equal(badRes.status, 400)
-
-        const oversizedRes = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ padding: 'a'.repeat(35000) }),
-        })
-        assert.equal(oversizedRes.status, 413)
-
-        const rateLimited = await fetch(`${baseUrl}/api/companion/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: 'third request',
-            permissions: {
-              allowPeriodHistory: false,
-              allowDailyLogs: false,
-              allowProfile: false,
+      await withServer(
+        fakeProvider,
+        tightLimiter,
+        async (baseUrl) => {
+          const badRes = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer valid-test-jwt',
             },
-          }),
-        })
-        assert.equal(rateLimited.status, 429)
-      })
+            body: JSON.stringify({ message: '' }),
+          })
+          assert.equal(badRes.status, 400)
+
+          const oversizedRes = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer valid-test-jwt',
+            },
+            body: JSON.stringify({ padding: 'a'.repeat(35000) }),
+          })
+          assert.equal(oversizedRes.status, 413)
+
+          const rateLimited = await fetch(`${baseUrl}/api/companion/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer valid-test-jwt',
+            },
+            body: JSON.stringify({
+              message: 'third request',
+              permissions: {
+                allowPeriodHistory: false,
+                allowDailyLogs: false,
+                allowProfile: false,
+              },
+            }),
+          })
+          assert.equal(rateLimited.status, 429)
+        },
+        validAuthAdapter,
+      )
     })
   })
 

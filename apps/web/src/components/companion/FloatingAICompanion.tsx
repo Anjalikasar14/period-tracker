@@ -32,6 +32,8 @@ type FloatingAICompanionProps = {
   isOpen: boolean
   onOpen: () => void
   onClose: () => void
+  accessToken?: string | null
+  onUnauthorized?: () => void
   periodRecords: readonly PeriodLogEntry[]
   cycleSummary: CycleSummary
   logsByDate: Record<DateString, DailyLogEntry>
@@ -43,6 +45,8 @@ export function FloatingAICompanion({
   isOpen,
   onOpen,
   onClose,
+  accessToken = null,
+  onUnauthorized,
   periodRecords,
   cycleSummary,
   logsByDate,
@@ -132,6 +136,8 @@ export function FloatingAICompanion({
             mode="drawer"
             isVisible={isOpen}
             onClose={onClose}
+            accessToken={accessToken}
+            onUnauthorized={onUnauthorized}
             onConsentModalOpenChange={setIsConsentModalOpen}
             onMessagesCountChange={onMessagesCountChange}
             periodRecords={periodRecords}

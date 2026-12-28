@@ -18,6 +18,10 @@ import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
 import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
+import {
+  OnboardingFlow,
+  type OnboardingCompletionPayload,
+} from './components/onboarding/OnboardingFlow'
 import { WelcomeTourModal } from './components/onboarding/WelcomeTourModal'
 import { AccountPrivacyCard } from './components/settings/AccountPrivacyCard'
 import { DataBackupCard } from './components/settings/DataBackupCard'
@@ -54,6 +58,19 @@ import {
   type JournalNote,
 } from './lib/journalStorage'
 import {
+  clearAllOnboardingRecords,
+  clearOnboardingRecord,
+  consumePendingOnboardingAfterSignup,
+  hasFinishedOnboarding,
+  markPendingOnboardingAfterSignup,
+  saveOnboardingRecord,
+} from './lib/onboardingStorage'
+import {
+  resolveEffectiveRoute,
+  routeToPath,
+  syncBrowserPath,
+} from './lib/routing'
+import {
   computePeriodSelectionDiff,
   expandPeriodsToSortedDates,
   formatPeriodRange,
@@ -68,12 +85,14 @@ import {
 } from './lib/storage'
 import {
   consumeRecoveryHashFromUrl,
+  fetchCurrentAuthUser,
   getSupabaseConfig,
   loadStoredSession,
   refreshAuthSession,
   signOutAuth,
 } from './lib/supabaseClient'
 import type {
+  AuthFormMode,
   AuthSession,
   LocalMigrationCandidate,
   SyncState,
@@ -251,12 +270,28 @@ function App() {
   const [recoverySession, setRecoverySession] = useState<AuthSession | null>(
     () => consumeRecoveryHashFromUrl(),
   )
-  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+  const [initialStoredSession] = useState<AuthSession | null>(() =>
     supabaseConfig.configured ? loadStoredSession() : null,
   )
-  const [isAuthViewOpen, setIsAuthViewOpen] = useState<boolean>(
-    () => recoverySession !== null,
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null)
+  const [authBootstrapping, setAuthBootstrapping] = useState<boolean>(
+    () =>
+      supabaseConfig.configured &&
+      recoverySession === null &&
+      initialStoredSession !== null,
   )
+  const [authMode, setAuthMode] = useState<AuthFormMode>(() => {
+    if (recoverySession !== null) return 'reset'
+    const route = resolveEffectiveRoute({
+      pathname: typeof window !== 'undefined' ? window.location.pathname : '/',
+      hasSession: false,
+      hasRecoverySession: false,
+      shouldOfferOnboarding: false,
+    })
+    return route.kind === 'auth' ? route.mode : 'login'
+  })
+  const [authNotice, setAuthNotice] = useState<string | null>(null)
+  const [isOnboardingActive, setIsOnboardingActive] = useState(false)
   const [syncState, setSyncState] = useState<SyncState>({ status: 'local-only' })
   const [migrationCandidate, setMigrationCandidate] =
     useState<LocalMigrationCandidate | null>(null)
@@ -380,6 +415,135 @@ function App() {
 
   const currentDailyLog = logsByDate[selectedDate] ?? EMPTY_DAILY_LOG
 
+  const handleSessionExpired = useCallback(() => {
+    void signOutAuth(null, supabaseConfig)
+    setAuthSession(null)
+    setIsOnboardingActive(false)
+    setIsCompanionOpen(false)
+    setMigrationCandidate(null)
+    setMigrationMessage(null)
+    setSyncState({ status: 'local-only' })
+    setAuthMode('login')
+    setAuthNotice('Your session expired. Please sign in again.')
+    syncBrowserPath('/login', true)
+  }, [supabaseConfig])
+
+  // Validate stored session on startup (never flash protected UI before verification).
+  useEffect(() => {
+    if (!authBootstrapping || !initialStoredSession) return
+    let active = true
+
+    async function verifyStoredSession(candidate: AuthSession) {
+      const nowSec = Math.floor(Date.now() / 1000)
+      let verifiedSession: AuthSession
+
+      if (candidate.expiresAt - nowSec <= 60) {
+        const refreshed = await refreshAuthSession(
+          candidate.refreshToken,
+          supabaseConfig,
+        )
+        if (!active) return
+        if (!refreshed.ok) {
+          setAuthSession(null)
+          setAuthNotice('Your session expired. Please sign in again.')
+          setAuthMode('login')
+          setAuthBootstrapping(false)
+          syncBrowserPath('/login', true)
+          return
+        }
+        verifiedSession = refreshed.data
+      } else {
+        const userCheck = await fetchCurrentAuthUser(
+          candidate.accessToken,
+          supabaseConfig,
+        )
+        if (!active) return
+        if (!userCheck.ok) {
+          const refreshed = await refreshAuthSession(
+            candidate.refreshToken,
+            supabaseConfig,
+          )
+          if (!active) return
+          if (!refreshed.ok) {
+            setAuthSession(null)
+            setAuthNotice('Your session expired. Please sign in again.')
+            setAuthMode('login')
+            setAuthBootstrapping(false)
+            syncBrowserPath('/login', true)
+            return
+          }
+          verifiedSession = refreshed.data
+        } else {
+          verifiedSession = {
+            ...candidate,
+            user: userCheck.data,
+          }
+        }
+      }
+
+      const route = resolveEffectiveRoute({
+        pathname: window.location.pathname,
+        hasSession: true,
+        hasRecoverySession: false,
+        shouldOfferOnboarding: false,
+      })
+
+      setAuthSession(verifiedSession)
+      setAuthNotice(null)
+      if (route.kind === 'onboarding') {
+        setIsOnboardingActive(true)
+        syncBrowserPath('/onboarding', true)
+      } else if (route.kind === 'app') {
+        setActiveNav(route.nav)
+        if (route.openAskAI) setIsCompanionOpen(true)
+        syncBrowserPath(routeToPath(route), true)
+      }
+      setAuthBootstrapping(false)
+    }
+
+    void verifyStoredSession(initialStoredSession)
+    return () => {
+      active = false
+    }
+  }, [authBootstrapping, initialStoredSession, supabaseConfig])
+
+  // Protect direct URL entry & browser back/forward navigation.
+  useEffect(() => {
+    if (authBootstrapping) return
+
+    function applyCurrentPath() {
+      const route = resolveEffectiveRoute({
+        pathname: window.location.pathname,
+        hasSession: authSession !== null,
+        hasRecoverySession: recoverySession !== null,
+        shouldOfferOnboarding:
+          authSession !== null && isOnboardingActive,
+      })
+
+      if (route.kind === 'auth') {
+        setAuthMode(route.mode)
+        setIsOnboardingActive(false)
+        syncBrowserPath(routeToPath(route), true)
+        return
+      }
+
+      if (route.kind === 'onboarding') {
+        setIsOnboardingActive(true)
+        syncBrowserPath('/onboarding', true)
+        return
+      }
+
+      setIsOnboardingActive(false)
+      setActiveNav(route.nav)
+      if (route.openAskAI) setIsCompanionOpen(true)
+      syncBrowserPath(routeToPath(route), true)
+    }
+
+    applyCurrentPath()
+    window.addEventListener('popstate', applyCurrentPath)
+    return () => window.removeEventListener('popstate', applyCurrentPath)
+  }, [authBootstrapping, authSession, isOnboardingActive, recoverySession])
+
   const ensureValidSession = useCallback(async (): Promise<AuthSession | null> => {
     if (!authSession || !supabaseConfig.configured) return null
     const nowSec = Math.floor(Date.now() / 1000)
@@ -391,13 +555,12 @@ function App() {
       supabaseConfig,
     )
     if (!refreshed.ok) {
-      setAuthSession(null)
-      setSyncState({ status: 'local-only' })
+      handleSessionExpired()
       return null
     }
     setAuthSession(refreshed.data)
     return refreshed.data
-  }, [authSession, supabaseConfig])
+  }, [authSession, handleSessionExpired, supabaseConfig])
 
   const syncFromCloud = useCallback(
     async (session: AuthSession) => {
@@ -462,8 +625,7 @@ function App() {
         )
         if (!active) return
         if (!refreshed.ok) {
-          setAuthSession(null)
-          setSyncState({ status: 'local-only' })
+          handleSessionExpired()
           return
         }
         valid = refreshed.data
@@ -627,9 +789,104 @@ function App() {
   async function handleSignOut(scope: 'local' | 'global' = 'local') {
     await signOutAuth(authSession?.accessToken ?? null, supabaseConfig, scope)
     setAuthSession(null)
+    setIsOnboardingActive(false)
+    setIsCompanionOpen(false)
     setMigrationCandidate(null)
     setMigrationMessage(null)
     setSyncState({ status: 'local-only' })
+    setAuthNotice(null)
+    setAuthMode('login')
+    syncBrowserPath('/login', true)
+  }
+
+  function handleCompleteOnboarding(payload: OnboardingCompletionPayload) {
+    if (!authSession) return
+
+    saveOnboardingRecord(authSession.user.id, {
+      status: 'completed',
+      goals: payload.goals,
+      lastPeriodUnknown: payload.lastPeriodUnknown,
+      cycleLengthUnsure: payload.cycleLengthUnsure,
+      dailyRemindersOptIn: payload.dailyRemindersOptIn,
+      reminderNotificationPermission: payload.reminderNotificationPermission,
+      updatedAt: new Date().toISOString(),
+    })
+
+    let nextPeriods = periodRecords
+    let nextPreferences = cyclePreferences
+    let changedTracker = false
+
+    // Save voluntary cycle length preference ONLY if user explicitly provided one.
+    if (
+      payload.cycleLengthDays !== null &&
+      payload.cycleLengthDays !== cyclePreferences.usualCycleLengthDays
+    ) {
+      nextPreferences = {
+        ...nextPreferences,
+        usualCycleLengthDays: payload.cycleLengthDays,
+      }
+      changedTracker = true
+    }
+
+    // Never overwrite or duplicate existing period records with onboarding answers.
+    if (payload.lastPeriodStartDate !== null) {
+      const target = payload.lastPeriodStartDate
+      const overlapsExisting = periodRecords.some((record) => {
+        const end =
+          record.endDate &&
+          isValidDateString(record.endDate) &&
+          compareDateStrings(record.endDate, record.startDate) >= 0
+            ? record.endDate
+            : record.startDate
+        return (
+          compareDateStrings(target, record.startDate) >= 0 &&
+          compareDateStrings(target, end) <= 0
+        )
+      })
+      if (!overlapsExisting) {
+        nextPeriods = [...periodRecords, { startDate: target }].sort((a, b) =>
+          compareDateStrings(a.startDate, b.startDate),
+        )
+        changedTracker = true
+      }
+    }
+
+    if (changedTracker) {
+      setPeriodRecords(nextPeriods)
+      setCyclePreferences(nextPreferences)
+      persistSnapshot(nextPeriods, logsByDate, nextPreferences)
+      setProfileResetKey((count) => count + 1)
+    }
+
+    setIsOnboardingActive(false)
+    setActiveNav('dashboard')
+    syncBrowserPath('/dashboard', true)
+    setSavedNotice({
+      action: 'setup',
+      label: 'Your preferences are saved. Ask AI permissions remain OFF until you choose.',
+    })
+  }
+
+  function handleSkipOnboarding() {
+    if (authSession) {
+      saveOnboardingRecord(authSession.user.id, {
+        status: 'skipped',
+        goals: [],
+        lastPeriodUnknown: false,
+        cycleLengthUnsure: false,
+        dailyRemindersOptIn: null,
+        reminderNotificationPermission: null,
+        updatedAt: new Date().toISOString(),
+      })
+    }
+    setIsOnboardingActive(false)
+    setActiveNav('dashboard')
+    syncBrowserPath('/dashboard', true)
+  }
+
+  function handleRestartOnboarding() {
+    setIsOnboardingActive(true)
+    syncBrowserPath('/onboarding')
   }
 
   function handleSaveJournalNote(
@@ -679,10 +936,16 @@ function App() {
     const deletedUserId = valid.user.id
     await signOutAuth(null, supabaseConfig)
     forgetUserLocalDataMigrated(deletedUserId)
+    clearOnboardingRecord(deletedUserId)
     setAuthSession(null)
+    setIsOnboardingActive(false)
+    setIsCompanionOpen(false)
     setMigrationCandidate(null)
     setMigrationMessage(null)
     setSyncState({ status: 'local-only' })
+    setAuthNotice(null)
+    setAuthMode('login')
+    syncBrowserPath('/login', true)
     clearTrackerData()
     clearAllCompanionData()
     clearAllJournalNotes()
@@ -711,6 +974,7 @@ function App() {
 
   function handleSelectNav(nextNav: NavId) {
     setActiveNav(nextNav)
+    syncBrowserPath(routeToPath({ kind: 'app', nav: nextNav }))
     if (nextNav !== 'dashboard') {
       setPeriodSelection(null)
     }
@@ -1073,6 +1337,7 @@ function App() {
     const trackerResult = clearTrackerData()
     const companionResult = clearAllCompanionData()
     clearAllJournalNotes()
+    clearAllOnboardingRecords()
     clearAuxiliaryUiKeys()
 
     if (!trackerResult.ok || !companionResult.ok) {
@@ -1159,22 +1424,102 @@ function App() {
   const isAnyOverlayOpen =
     isMobileMenuOpen || isCycleSetupOpen || isCompanionOpen || isWelcomeTourOpen
 
-  if (isAuthViewOpen) {
+  if (authBootstrapping) {
+    return (
+      <div className="flex min-h-svh flex-col items-center justify-center bg-canvas px-4 text-center text-ink">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-petal-pink/85 ring-1 ring-dusty-200">
+          <WhiteBlossom className="h-7 w-7 animate-pulse" />
+        </div>
+        <p className="mt-4 font-serif text-xl font-medium text-burgundy-700">
+          HerSpace
+        </p>
+        <p className="mt-1 text-xs text-ink-muted">Checking your session…</p>
+      </div>
+    )
+  }
+
+  if (!authSession || recoverySession) {
     return (
       <div className="min-h-svh bg-canvas px-4 text-ink">
         <AuthView
+          initialMode={recoverySession ? 'reset' : authMode}
           recoverySession={recoverySession}
+          noticeMessage={authNotice}
+          localDataCounts={{
+            periodCount: periodRecords.length,
+            dailyLogCount: Object.keys(logsByDate).length,
+            journalCount: journalNotes.length,
+          }}
+          onModeChange={(nextMode) => {
+            setAuthMode(nextMode)
+            setAuthNotice(null)
+            syncBrowserPath(routeToPath({ kind: 'auth', mode: nextMode }))
+          }}
           onAuthenticated={(session) => {
             setAuthSession(session)
             setRecoverySession(null)
-            setIsAuthViewOpen(false)
-            setActiveNav('dashboard')
+            setAuthNotice(null)
+            const fromSignupVerification = consumePendingOnboardingAfterSignup(
+              session.user.email,
+            )
+            if (
+              fromSignupVerification &&
+              !hasFinishedOnboarding(session.user.id)
+            ) {
+              setIsOnboardingActive(true)
+              syncBrowserPath('/onboarding', true)
+              return
+            }
+            const nextRoute = resolveEffectiveRoute({
+              pathname: window.location.pathname,
+              hasSession: true,
+              hasRecoverySession: false,
+              shouldOfferOnboarding: false,
+            })
+            if (nextRoute.kind === 'app') {
+              setActiveNav(nextRoute.nav)
+              if (nextRoute.openAskAI) setIsCompanionOpen(true)
+              syncBrowserPath(routeToPath(nextRoute), true)
+            } else {
+              setActiveNav('dashboard')
+              syncBrowserPath('/dashboard', true)
+            }
           }}
-          onPasswordResetDone={() => setRecoverySession(null)}
-          onContinueLocal={() => {
+          onRegisteredWithSession={(session) => {
+            setAuthSession(session)
             setRecoverySession(null)
-            setIsAuthViewOpen(false)
+            setAuthNotice(null)
+            if (!hasFinishedOnboarding(session.user.id)) {
+              setIsOnboardingActive(true)
+              syncBrowserPath('/onboarding', true)
+            } else {
+              setActiveNav('dashboard')
+              syncBrowserPath('/dashboard', true)
+            }
           }}
+          onNeedsEmailVerification={(email) => {
+            markPendingOnboardingAfterSignup(email)
+          }}
+          onPasswordResetDone={() => {
+            setRecoverySession(null)
+            setAuthNotice(null)
+            setAuthMode('login')
+            syncBrowserPath('/login', true)
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (isOnboardingActive) {
+    return (
+      <div className="min-h-svh bg-canvas text-ink">
+        <OnboardingFlow
+          todayDate={todayDate}
+          displayName={cyclePreferences.displayName ?? authSession.user.fullName}
+          hasExistingPeriodRecords={periodRecords.length > 0}
+          onComplete={handleCompleteOnboarding}
+          onSkipAll={handleSkipOnboarding}
         />
       </div>
     )
@@ -1513,13 +1858,17 @@ function App() {
                 isCloudConfigured={supabaseConfig.configured}
                 session={authSession}
                 syncState={syncState}
-                onOpenAuth={() => setIsAuthViewOpen(true)}
+                onOpenAuth={() => {
+                  setAuthMode('login')
+                  syncBrowserPath('/login')
+                }}
                 onSyncNow={() => {
                   if (authSession) void syncFromCloud(authSession)
                 }}
                 onSignOut={() => void handleSignOut('local')}
                 onSignOutAllDevices={() => void handleSignOut('global')}
                 onOpenWelcomeTour={() => setIsWelcomeTourOpen(true)}
+                onRestartOnboarding={handleRestartOnboarding}
                 onOpenAskAI={() => setIsCompanionOpen(true)}
                 onOpenFaqs={() => handleSelectNav('faqs')}
                 onOpenSettings={() => handleSelectNav('settings')}
@@ -1603,6 +1952,8 @@ function App() {
           isOpen={isCompanionOpen}
           onOpen={() => setIsCompanionOpen(true)}
           onClose={() => setIsCompanionOpen(false)}
+          accessToken={authSession.accessToken}
+          onUnauthorized={handleSessionExpired}
           periodRecords={periodRecords}
           cycleSummary={cycleSummary}
           logsByDate={logsByDate}
