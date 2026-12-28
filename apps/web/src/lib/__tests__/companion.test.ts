@@ -133,6 +133,34 @@ describe('AI Period Companion frontend modules', () => {
       assert.equal(ctx.periodHistory, undefined)
       assert.equal(ctx.dailyLogs, undefined)
     })
+
+    it('stops including personal context immediately after consent is revoked', () => {
+      const granted = buildCompanionContext({
+        permissions: {
+          allowPeriodHistory: true,
+          allowDailyLogs: true,
+          allowProfile: true,
+        },
+        periodRecords,
+        cycleSummary,
+        logsByDate,
+        cyclePreferences,
+      })
+      assert.ok(granted.periodHistory && granted.dailyLogs && granted.profile)
+
+      const revoked = buildCompanionContext({
+        permissions: {
+          allowPeriodHistory: false,
+          allowDailyLogs: false,
+          allowProfile: false,
+        },
+        periodRecords,
+        cycleSummary,
+        logsByDate,
+        cyclePreferences,
+      })
+      assert.deepEqual(revoked, {})
+    })
   })
 
   describe('chat history persistence & isolation', () => {

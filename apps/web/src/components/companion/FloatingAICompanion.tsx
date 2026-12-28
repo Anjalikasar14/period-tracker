@@ -52,34 +52,33 @@ export function FloatingAICompanion({
         <SparkleIcon className="h-6 w-6" />
       </button>
 
-      {/* Right-side slide-over chat panel */}
-      {isOpen && (
-        <div className="fixed inset-0 z-40">
-          <div
-            aria-hidden="true"
-            onClick={onClose}
-            className="absolute inset-0 bg-ink/25 backdrop-blur-[1px]"
+      {/* Right-side slide-over chat panel — stays mounted so draft, scroll, status & errors persist across open/close and page navigation */}
+      <div className={isOpen ? 'fixed inset-0 z-40' : 'hidden'}>
+        <div
+          aria-hidden="true"
+          onClick={onClose}
+          className="absolute inset-0 bg-ink/25 backdrop-blur-[1px]"
+        />
+        <aside
+          id="ai-companion-panel"
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="AI Period Companion"
+          tabIndex={-1}
+          className="fixed inset-y-0 right-0 z-10 h-[100dvh] w-full overflow-x-hidden bg-surface shadow-modal sm:w-[420px] sm:max-w-[92vw] sm:border-l sm:border-border-soft"
+        >
+          <AICompanionView
+            mode="drawer"
+            isVisible={isOpen}
+            onClose={onClose}
+            periodRecords={periodRecords}
+            cycleSummary={cycleSummary}
+            logsByDate={logsByDate}
+            cyclePreferences={cyclePreferences}
           />
-          <aside
-            id="ai-companion-panel"
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="AI Period Companion"
-            tabIndex={-1}
-            className="fixed inset-y-0 right-0 z-10 h-[100dvh] w-full bg-surface shadow-modal sm:w-[420px] sm:max-w-[92vw] sm:border-l sm:border-border-soft"
-          >
-            <AICompanionView
-              mode="drawer"
-              onClose={onClose}
-              periodRecords={periodRecords}
-              cycleSummary={cycleSummary}
-              logsByDate={logsByDate}
-              cyclePreferences={cyclePreferences}
-            />
-          </aside>
-        </div>
-      )}
+        </aside>
+      </div>
     </>
   )
 }

@@ -38,6 +38,7 @@ type AICompanionViewProps = {
   logsByDate: Record<DateString, DailyLogEntry>
   cyclePreferences: CyclePreferences
   mode?: 'page' | 'drawer'
+  isVisible?: boolean
   onClose?: () => void
 }
 
@@ -86,6 +87,7 @@ export function AICompanionView({
   logsByDate,
   cyclePreferences,
   mode = 'page',
+  isVisible = true,
   onClose,
 }: AICompanionViewProps) {
   const [initialState] = useState(() => loadCompanionData())
@@ -139,8 +141,9 @@ export function AICompanionView({
   }, [])
 
   useEffect(() => {
+    if (!isVisible) return
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [messages.length, isSending])
+  }, [isVisible, messages.length, isSending])
 
   const loggedDaysCount = Object.values(logsByDate).filter(
     (entry) =>
@@ -162,7 +165,9 @@ export function AICompanionView({
       permissions: nextPermissions,
       messages: nextMessages,
     })
-    if (!result.ok) {
+    if (result.ok) {
+      setStorageWarning(null)
+    } else {
       setStorageWarning(result.error.message)
     }
   }
@@ -252,7 +257,9 @@ export function AICompanionView({
     setMessages([])
     setRequestError(null)
     setIsConfirmingClear(false)
-    if (!result.ok) {
+    if (result.ok) {
+      setStorageWarning(null)
+    } else {
       setStorageWarning(result.error.message)
     }
   }
@@ -607,11 +614,13 @@ export function AICompanionView({
           onKeyDown={handleTextareaKeyDown}
           placeholder={
             isDrawer
-              ? 'Ask about periods, cramps, wellness…'
+              ? 'Ask about your cycle…'
               : 'Ask about periods, cycle phases, cramps, sleep, nutrition…'
           }
-          className={`flex-1 resize-none rounded-2xl border border-border-strong bg-canvas text-sm text-ink transition focus:border-burgundy-700 focus:ring-2 focus:ring-dusty-200 ${
-            isDrawer ? 'min-h-[44px] px-3.5 py-2.5' : 'min-h-[52px] px-4 py-3'
+          className={`flex-1 resize-none rounded-2xl border border-border-strong bg-canvas text-sm leading-snug text-ink transition focus:border-burgundy-700 focus:ring-2 focus:ring-dusty-200 ${
+            isDrawer
+              ? 'min-h-[46px] overflow-y-auto px-3.5 py-3'
+              : 'min-h-[52px] px-4 py-3'
           }`}
         />
         <button
@@ -642,7 +651,8 @@ export function AICompanionView({
             </div>
             <div className="min-w-0">
               <h2 className="truncate font-serif text-base font-medium text-burgundy-700">
-                AI Period Companion
+                <span className="sm:hidden">AI Companion</span>
+                <span className="hidden sm:inline">AI Period Companion</span>
               </h2>
               <p className="truncate text-[11px] text-ink-muted">
                 Cycle education &amp; wellness

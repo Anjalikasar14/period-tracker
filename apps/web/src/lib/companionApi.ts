@@ -21,6 +21,7 @@ export async function fetchCompanionStatus(): Promise<CompanionStatusResponse> {
     const response = await fetch(`${baseUrl}/api/companion/status`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
     })
     if (!response.ok) {
       return {
@@ -71,13 +72,18 @@ export async function sendCompanionMessage(
         permissions: input.permissions,
         context: input.context,
       }),
+      signal: AbortSignal.timeout(25000),
     })
-  } catch {
+  } catch (error) {
+    const isTimeout =
+      error instanceof Error &&
+      (error.name === 'TimeoutError' || error.name === 'AbortError')
     return {
       ok: false,
       code: 'NETWORK_ERROR',
-      message:
-        'Could not reach the AI Companion backend (apps/api). Make sure the API server is running on port 3001.',
+      message: isTimeout
+        ? 'The AI backend took too long to respond. Please try again.'
+        : 'Could not reach the AI Companion backend (apps/api). Make sure the API server is running on port 3001.',
     }
   }
 
