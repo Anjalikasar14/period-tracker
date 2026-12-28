@@ -12,9 +12,11 @@ type AccountPrivacyCardProps = {
   onOpenAuth: () => void
   onSyncNow: () => void
   onSignOut: () => void
+  onSignOutAllDevices?: () => void
   onOpenWelcomeTour: () => void
   onOpenAskAI: () => void
   onOpenFaqs?: () => void
+  onOpenSettings?: () => void
   onDeleteAccount: () => Promise<{ ok: true } | { ok: false; message: string }>
 }
 
@@ -30,9 +32,11 @@ export function AccountPrivacyCard({
   onOpenAuth,
   onSyncNow,
   onSignOut,
+  onSignOutAllDevices,
   onOpenWelcomeTour,
   onOpenAskAI,
   onOpenFaqs,
+  onOpenSettings,
   onDeleteAccount,
 }: AccountPrivacyCardProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
@@ -135,6 +139,15 @@ export function AccountPrivacyCard({
               >
                 Sign out
               </button>
+              {onSignOutAllDevices && (
+                <button
+                  type="button"
+                  onClick={onSignOutAllDevices}
+                  className="min-h-[42px] rounded-full border border-border-soft bg-canvas px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-muted hover:text-ink"
+                >
+                  Sign out everywhere
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -158,21 +171,22 @@ export function AccountPrivacyCard({
         )}
       </Card>
 
-      {/* Privacy, Ask AI permissions & Quick actions */}
+      {/* Dedicated Privacy & Data hub */}
       <Card className="p-5 sm:p-7">
         <h2 className="font-serif text-xl font-medium tracking-tight text-burgundy-700">
-          Your Privacy &amp; Controls
+          Privacy &amp; Data
         </h2>
         <ul className="mt-3.5 space-y-2 text-xs leading-relaxed text-ink-secondary">
           <li>
             <strong className="text-ink">What we collect:</strong> Only the
-            periods, daily check-ins, and optional profile preferences you
-            choose to enter.
+            periods, daily check-ins, optional journal notes, and profile
+            preferences you choose to enter.
           </li>
           <li>
             <strong className="text-ink">Where it lives:</strong> Stored locally
             in this browser (unencrypted plain text), and synced to your private
-            Supabase account with Row-Level Security when signed in.
+            Supabase account with Row-Level Security when signed in. Personal
+            journal notes stay strictly on this device.
           </li>
           <li>
             <strong className="text-ink">Ask AI permissions:</strong> All three
@@ -180,18 +194,28 @@ export function AccountPrivacyCard({
             Ask AI.
           </li>
           <li>
-            <strong className="text-ink">Your backups:</strong> Download or
-            restore a copy anytime under Settings.
+            <strong className="text-ink">Your backups &amp; controls:</strong>{' '}
+            Download my backup, Restore my backup, Clear cycle data, or Clear
+            all my data under Settings.
           </li>
         </ul>
 
         <div className="mt-5 flex flex-wrap gap-2.5">
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="min-h-[40px] rounded-full bg-sage-700 px-4 py-2 text-xs font-semibold text-surface transition hover:bg-sage-800"
+            >
+              Backups &amp; clear data
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenAskAI}
             className="min-h-[40px] rounded-full border border-dusty-200 bg-dusty-50 px-4 py-2 text-xs font-semibold text-burgundy-700 transition hover:bg-dusty-100"
           >
-            Review Ask AI permissions
+            Manage AI permissions
           </button>
           <button
             type="button"

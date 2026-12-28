@@ -13,7 +13,7 @@ export function Card({
   ariaLabel,
   ariaLabelledBy,
 }: CardProps) {
-  const classes = `rounded-[28px] border border-border-soft bg-surface shadow-card ${className}`
+  const classes = `rounded-[20px] border border-border-soft bg-surface shadow-card ${className}`
 
   if (ariaLabel || ariaLabelledBy) {
     return (

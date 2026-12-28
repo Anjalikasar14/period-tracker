@@ -82,7 +82,7 @@ export function SymptomLogger({
   const activeStatus = saveStatus?.date === selectedDate ? saveStatus : null
 
   return (
-    <Card className="flex h-full flex-col p-5 sm:p-6">
+    <Card className="flex flex-col p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           <WhiteBlossom className="mt-0.5 h-6 w-6 shrink-0" />

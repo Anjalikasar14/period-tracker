@@ -144,7 +144,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         id: 'where-data-stored',
         question: 'Where is my personal data stored?',
         answer:
-          'By default, your periods, daily check-ins, and profile live locally in your browser’s localStorage (schema v4, plain unencrypted text). Ask AI chat history and permissions live under a separate browser storage key so clearing chat never touches your periods. If your deployment connects Supabase and you sign in, data also syncs to your private PostgreSQL account protected by Row-Level Security (auth.uid() = user_id). Typography uses Google Fonts (Lora and DM Sans), which make standard font requests without health data.',
+          'By default, your periods, daily check-ins, and profile live locally in your browser’s localStorage (schema v4, plain unencrypted text). Ask AI chat history and permissions live under a separate browser storage key so clearing chat never touches your periods. If your deployment connects Supabase and you sign in, data also syncs to your private PostgreSQL account protected by Row-Level Security (auth.uid() = user_id). Typography uses Google Fonts (Fraunces and Plus Jakarta Sans), which make standard font requests without health data.',
       },
       {
         id: 'is-info-shared-with-ai',

@@ -10,7 +10,9 @@ import {
   describeIncludedContext,
 } from '../../lib/companionContext'
 import {
+  DEFAULT_THREAD_ID,
   clearCompanionMessages,
+  deriveThreadTitle,
   loadCompanionData,
   saveCompanionData,
 } from '../../lib/companionStorage'
@@ -18,6 +20,7 @@ import type {
   CompanionMessage,
   CompanionPermissions,
   CompanionStatusResponse,
+  CompanionThread,
   CompanionUsedContextSummary,
 } from '../../types/companion'
 import type {
@@ -74,10 +77,14 @@ function formatContextSummaryPills(
 ): string[] {
   if (!summary) return []
   const labels: string[] = []
-  if (summary.includedPeriodHistory) labels.push('Period history')
-  if (summary.includedDailyLogs) labels.push('Daily logs')
-  if (summary.includedProfile) labels.push('Profile')
+  if (summary.includedPeriodHistory) labels.push('recorded cycle history')
+  if (summary.includedDailyLogs) labels.push('recent daily check-ins')
+  if (summary.includedProfile) labels.push('profile preferences')
   return labels
+}
+
+function makeThreadId(): string {
+  return `thread-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 }
 
 function makeMessageId(): string {
@@ -104,6 +111,12 @@ export function AICompanionView({
   )
   const [isConsentModalOpen, setIsConsentModalOpen] = useState(false)
   const [pendingMessage, setPendingMessage] = useState<string | null>(null)
+  const [threads, setThreads] = useState<CompanionThread[]>(
+    initialState.data.threads ?? [],
+  )
+  const [activeThreadId, setActiveThreadId] = useState<string>(
+    initialState.data.activeThreadId ?? DEFAULT_THREAD_ID,
+  )
   const [messages, setMessages] = useState<CompanionMessage[]>(
     initialState.data.messages,
   )
@@ -170,20 +183,51 @@ export function AICompanionView({
     onConsentModalOpenChange?.(isConsentModalOpen)
   }, [isConsentModalOpen, onConsentModalOpenChange])
 
+  const totalSavedMessages = threads.reduce(
+    (sum, thread) => sum + thread.messages.length,
+    0,
+  )
+  const effectiveSavedCount =
+    threads.length > 0 ? totalSavedMessages : messages.length
+
   useEffect(() => {
-    onMessagesCountChange?.(messages.length)
-  }, [messages.length, onMessagesCountChange])
+    onMessagesCountChange?.(effectiveSavedCount)
+  }, [effectiveSavedCount, onMessagesCountChange])
+
+  function upsertThreadList(
+    baseThreads: CompanionThread[],
+    threadId: string,
+    nextMessages: CompanionMessage[],
+  ): CompanionThread[] {
+    if (nextMessages.length === 0) return baseThreads
+    const updatedAt =
+      nextMessages[nextMessages.length - 1]?.createdAt ??
+      new Date().toISOString()
+    const nextThread: CompanionThread = {
+      id: threadId,
+      title: deriveThreadTitle(nextMessages),
+      updatedAt,
+      messages: nextMessages,
+    }
+    const existingIndex = baseThreads.findIndex((t) => t.id === threadId)
+    if (existingIndex === -1) return [...baseThreads, nextThread]
+    return baseThreads.map((t, i) => (i === existingIndex ? nextThread : t))
+  }
 
   function persistState(
     nextPermissions: CompanionPermissions,
     nextMessages: CompanionMessage[],
     nextConsentCompleted: boolean = consentCompleted,
+    nextThreads: CompanionThread[] = threads,
+    nextActiveThreadId: string = activeThreadId,
   ) {
     const result = saveCompanionData({
       schemaVersion: 1,
       permissions: nextPermissions,
       consentCompleted: nextConsentCompleted,
       messages: nextMessages,
+      threads: nextThreads,
+      activeThreadId: nextActiveThreadId,
     })
     if (result.ok) {
       setStorageWarning(null)
@@ -192,13 +236,32 @@ export function AICompanionView({
     }
   }
 
+  function handleStartNewChat() {
+    if (messages.length === 0) return
+    const nextThreadId = makeThreadId()
+    setActiveThreadId(nextThreadId)
+    setMessages([])
+    setDraft('')
+    setRequestError(null)
+    persistState(permissions, [], consentCompleted, threads, nextThreadId)
+  }
+
+  function handleSelectThread(threadId: string) {
+    const target = threads.find((t) => t.id === threadId)
+    if (!target) return
+    setActiveThreadId(target.id)
+    setMessages(target.messages)
+    setRequestError(null)
+    persistState(permissions, target.messages, consentCompleted, threads, target.id)
+  }
+
   function handleTogglePermission(key: keyof CompanionPermissions) {
     const nextPermissions: CompanionPermissions = {
       ...permissions,
       [key]: !permissions[key],
     }
     setPermissions(nextPermissions)
-    persistState(nextPermissions, messages, true)
+    persistState(nextPermissions, messages, true, threads, activeThreadId)
     setConsentCompleted(true)
   }
 
@@ -218,10 +281,20 @@ export function AICompanionView({
     }
 
     const previousMessages = messages
+    const currentThreadId = activeThreadId || makeThreadId()
     const withUser = [...previousMessages, userMessage]
+    const threadsWithUser = upsertThreadList(threads, currentThreadId, withUser)
+    setActiveThreadId(currentThreadId)
     setMessages(withUser)
+    setThreads(threadsWithUser)
     setDraft('')
-    persistState(activePermissions, withUser, activeConsentCompleted)
+    persistState(
+      activePermissions,
+      withUser,
+      activeConsentCompleted,
+      threadsWithUser,
+      currentThreadId,
+    )
 
     const filteredContext = buildCompanionContext({
       permissions: activePermissions,
@@ -250,8 +323,20 @@ export function AICompanionView({
         model: result.model,
       }
       const nextMessages = [...withUser, assistantMessage]
+      const nextThreads = upsertThreadList(
+        threadsWithUser,
+        currentThreadId,
+        nextMessages,
+      )
       setMessages(nextMessages)
-      persistState(activePermissions, nextMessages, activeConsentCompleted)
+      setThreads(nextThreads)
+      persistState(
+        activePermissions,
+        nextMessages,
+        activeConsentCompleted,
+        nextThreads,
+        currentThreadId,
+      )
     } else {
       setRequestError({
         message: result.message,
@@ -308,6 +393,8 @@ export function AICompanionView({
 
   function handleConfirmClearChat() {
     const result = clearCompanionMessages(permissions, consentCompleted)
+    setThreads([])
+    setActiveThreadId(DEFAULT_THREAD_ID)
     setMessages([])
     setRequestError(null)
     setIsConfirmingClear(false)
@@ -464,6 +551,33 @@ export function AICompanionView({
 
   const clearHistoryBody = (
     <>
+      {threads.length > 0 && (
+        <div className="mb-3 space-y-1.5">
+          <p className="text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+            Saved conversations ({threads.length})
+          </p>
+          <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
+            {[...threads].reverse().map((thread) => (
+              <button
+                key={thread.id}
+                type="button"
+                onClick={() => handleSelectThread(thread.id)}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-xs transition ${
+                  thread.id === activeThreadId && messages.length > 0
+                    ? 'border-sage-300 bg-sage-50 font-semibold text-sage-800'
+                    : 'border-border-soft bg-canvas text-ink-secondary hover:bg-surface-muted'
+                }`}
+              >
+                <span className="truncate">{thread.title}</span>
+                <span className="shrink-0 text-[10px] text-ink-muted">
+                  {thread.messages.length}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
         Chats sirf is browser mein plain text (
         <code className="font-mono">localStorage</code>) saved hain — HerSpace
@@ -474,14 +588,15 @@ export function AICompanionView({
         <div
           role="alertdialog"
           aria-labelledby="clear-chat-confirm-title"
-          className="mt-3 space-y-2.5 rounded-2xl border border-dusty-300 bg-dusty-50 p-3.5"
+          className="mt-3 space-y-2.5 rounded-xl border border-dusty-300 bg-dusty-50 p-3.5"
         >
           <p
             id="clear-chat-confirm-title"
             className="text-xs font-semibold text-burgundy-700"
           >
-            Clear {messages.length}{' '}
-            {messages.length === 1 ? 'chat message' : 'chat messages'}?
+            Clear {effectiveSavedCount}{' '}
+            {effectiveSavedCount === 1 ? 'chat message' : 'chat messages'}
+            {threads.length > 1 ? ` across ${threads.length} chats` : ''}?
           </p>
           <p className="text-[11px] text-ink-secondary">
             This permanently deletes all saved Ask AI conversations from this
@@ -502,18 +617,18 @@ export function AICompanionView({
               onClick={handleConfirmClearChat}
               className="min-h-[36px] rounded-full bg-burgundy-700 px-3.5 text-xs font-semibold text-surface hover:bg-burgundy-800"
             >
-              Clear Chat
+              Clear chat history
             </button>
           </div>
         </div>
       ) : (
         <button
           type="button"
-          disabled={messages.length === 0}
+          disabled={effectiveSavedCount === 0}
           onClick={() => setIsConfirmingClear(true)}
           className="mt-3 inline-flex min-h-[36px] items-center rounded-full border border-dusty-200 bg-dusty-50 px-4 text-xs font-semibold text-burgundy-700 transition hover:bg-dusty-100 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Clear Chat History
+          Clear chat history
         </button>
       )}
     </>
@@ -597,6 +712,7 @@ export function AICompanionView({
                     : 'border border-sage-200 bg-sage-50/70 text-ink'
                 }`}
               >
+                <span className="sr-only">{isUser ? 'You: ' : 'Ask AI: '}</span>
                 {message.content}
               </div>
 
@@ -605,10 +721,12 @@ export function AICompanionView({
                   {MESSAGE_TIME_FORMATTER.format(new Date(message.createdAt))}
                 </span>
                 {!isUser && contextPills.length > 0 && (
-                  <span>· Used: {contextPills.join(', ')}</span>
+                  <span className="text-sage-800">
+                    · Based on your {contextPills.join(', ')}
+                  </span>
                 )}
                 {!isUser && contextPills.length === 0 && (
-                  <span>· No personal data shared</span>
+                  <span>· General educational answer — no personal data used</span>
                 )}
               </div>
             </div>
@@ -738,17 +856,20 @@ export function AICompanionView({
           </div>
         </div>
 
-        {/* Permissions, connection status & history bar */}
-        <div className="shrink-0 border-b border-border-soft bg-surface px-4 py-2">
+        {/* Permissions, connection status, New chat & history bar */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-border-soft bg-surface px-4 py-2">
           <button
             type="button"
             onClick={() => setIsControlsOpen((open) => !open)}
             aria-expanded={isControlsOpen}
             aria-controls="companion-drawer-controls"
-            className="flex min-h-[34px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-xs font-medium text-ink-secondary transition hover:bg-surface-muted/70 hover:text-ink"
+            className="flex min-h-[34px] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-2 text-left text-xs font-medium text-ink-secondary transition hover:bg-surface-muted/70 hover:text-ink"
           >
-            <span>Permissions &amp; Status</span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="truncate sm:hidden">Permissions</span>
+            <span className="hidden truncate sm:inline">
+              Permissions &amp; Status
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1.5">
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                   activePermissionCount > 0
@@ -756,14 +877,21 @@ export function AICompanionView({
                     : 'bg-surface-muted text-ink-muted'
                 }`}
               >
-                {activePermissionCount > 0
-                  ? `${activePermissionCount}/3 shared`
-                  : 'None shared'}
+                {activePermissionCount}/3 permissions enabled
               </span>
               <span aria-hidden="true" className="text-[10px] text-ink-muted">
                 {isControlsOpen ? '▲' : '▼'}
               </span>
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={handleStartNewChat}
+            disabled={messages.length === 0}
+            title="Start a fresh conversation without deleting earlier chats"
+            className="inline-flex min-h-[32px] shrink-0 items-center rounded-full border border-border-soft bg-canvas px-3 text-[11px] font-semibold text-burgundy-700 transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            New chat
           </button>
         </div>
 

@@ -11,6 +11,7 @@ import { AuthView } from './components/auth/AuthView'
 import { CalendarView } from './components/calendar/CalendarView'
 import { FloatingAICompanion } from './components/companion/FloatingAICompanion'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
+import { PersonalJournalCard } from './components/dashboard/PersonalJournalCard'
 import { FaqView } from './components/faq/FaqView'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { InsightsView } from './components/insights/InsightsView'
@@ -46,6 +47,12 @@ import {
   clearAllCompanionData,
   getCompanionMessageCount,
 } from './lib/companionStorage'
+import {
+  clearAllJournalNotes,
+  loadJournalNotes,
+  saveJournalNotes,
+  type JournalNote,
+} from './lib/journalStorage'
 import {
   computePeriodSelectionDiff,
   expandPeriodsToSortedDates,
@@ -284,6 +291,9 @@ function App() {
   const [companionResetKey, setCompanionResetKey] = useState(0)
   const [companionMessageCount, setCompanionMessageCount] = useState<number>(
     () => getCompanionMessageCount(),
+  )
+  const [journalNotes, setJournalNotes] = useState<JournalNote[]>(() =>
+    loadJournalNotes(),
   )
 
   const [storageWarning, setStorageWarning] = useState<StorageWarning | null>(
@@ -614,12 +624,42 @@ function App() {
     setMigrationCandidate(null)
   }
 
-  async function handleSignOut() {
-    await signOutAuth(authSession?.accessToken ?? null, supabaseConfig)
+  async function handleSignOut(scope: 'local' | 'global' = 'local') {
+    await signOutAuth(authSession?.accessToken ?? null, supabaseConfig, scope)
     setAuthSession(null)
     setMigrationCandidate(null)
     setMigrationMessage(null)
     setSyncState({ status: 'local-only' })
+  }
+
+  function handleSaveJournalNote(
+    date: DateString,
+    content: string,
+    existingId?: string,
+  ): boolean {
+    const nowIso = new Date().toISOString()
+    const nextNotes = existingId
+      ? journalNotes.map((note) =>
+          note.id === existingId ? { ...note, content, updatedAt: nowIso } : note,
+        )
+      : [
+          {
+            id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            date,
+            content,
+            updatedAt: nowIso,
+          },
+          ...journalNotes,
+        ]
+    const saved = saveJournalNotes(nextNotes)
+    if (saved) setJournalNotes(nextNotes)
+    return saved
+  }
+
+  function handleDeleteJournalNote(noteId: string) {
+    const nextNotes = journalNotes.filter((note) => note.id !== noteId)
+    saveJournalNotes(nextNotes)
+    setJournalNotes(nextNotes)
   }
 
   async function handleDeleteAccount(): Promise<
@@ -645,11 +685,13 @@ function App() {
     setSyncState({ status: 'local-only' })
     clearTrackerData()
     clearAllCompanionData()
+    clearAllJournalNotes()
     clearAuxiliaryUiKeys()
     setPeriodRecords([])
     setLogsByDate({})
     setCyclePreferences(createDefaultCyclePreferences(false))
     setCompanionMessageCount(0)
+    setJournalNotes([])
     setSavedNotice(null)
     setStorageWarning(null)
     setStorageBlockedReason(null)
@@ -1030,6 +1072,7 @@ function App() {
   > {
     const trackerResult = clearTrackerData()
     const companionResult = clearAllCompanionData()
+    clearAllJournalNotes()
     clearAuxiliaryUiKeys()
 
     if (!trackerResult.ok || !companionResult.ok) {
@@ -1045,6 +1088,7 @@ function App() {
     setLogsByDate({})
     setCyclePreferences(createDefaultCyclePreferences(false))
     setCompanionMessageCount(0)
+    setJournalNotes([])
     setSavedNotice(null)
     setStorageWarning(null)
     setStorageBlockedReason(null)
@@ -1164,7 +1208,7 @@ function App() {
         inert={isAnyOverlayOpen}
         className="min-w-0 flex-1"
       >
-        <div className="mx-auto max-w-6xl space-y-6 px-3 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-24 lg:px-8 lg:pt-8 lg:pb-24">
+        <div className="mx-auto max-w-6xl space-y-6 px-3 pt-5 pb-28 sm:px-6 sm:pt-6 sm:pb-28 lg:px-8 lg:pt-8 lg:pb-28">
           {activeNav === 'dashboard' ? (
             <DashboardHeader
               displayName={cyclePreferences.displayName}
@@ -1433,6 +1477,13 @@ function App() {
                     : null
                 }
               />
+
+              <PersonalJournalCard
+                selectedDate={selectedDate}
+                notes={journalNotes}
+                onSaveNote={handleSaveJournalNote}
+                onDeleteNote={handleDeleteJournalNote}
+              />
             </div>
           ) : activeNav === 'history' ? (
             <CycleHistoryView
@@ -1466,10 +1517,12 @@ function App() {
                 onSyncNow={() => {
                   if (authSession) void syncFromCloud(authSession)
                 }}
-                onSignOut={() => void handleSignOut()}
+                onSignOut={() => void handleSignOut('local')}
+                onSignOutAllDevices={() => void handleSignOut('global')}
                 onOpenWelcomeTour={() => setIsWelcomeTourOpen(true)}
                 onOpenAskAI={() => setIsCompanionOpen(true)}
                 onOpenFaqs={() => handleSelectNav('faqs')}
+                onOpenSettings={() => handleSelectNav('settings')}
                 onDeleteAccount={handleDeleteAccount}
               />
             </div>

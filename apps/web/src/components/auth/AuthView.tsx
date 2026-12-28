@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  getPasswordStrength,
   getSupabaseConfig,
   requestPasswordResetEmail,
   signInWithEmail,
@@ -363,6 +364,24 @@ export function AuthView({
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
+              {(mode === 'register' || mode === 'reset') && password.length > 0 && (() => {
+                const strength = getPasswordStrength(password)
+                return (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className={`mt-1.5 text-[11px] font-medium ${
+                      strength.score === 3
+                        ? 'text-sage-800'
+                        : strength.score === 2
+                          ? 'text-ink-secondary'
+                          : 'text-burgundy-700'
+                    }`}
+                  >
+                    Password strength: {strength.label} — {strength.hint}
+                  </p>
+                )
+              })()}
             </div>
           )}
 

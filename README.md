@@ -23,7 +23,9 @@ A privacy-first, full-stack women's wellness & cycle-tracking platform featuring
   - **Device-Only Mode:** When Supabase env vars aren't configured, HerSpace runs honestly in private local-first mode — no fake login or simulated sync.
 - **Account Deletion (`DELETE /api/account`):** Two-step typed `DELETE` confirmation; backend verifies the caller's Supabase JWT server-side (never trusting a client-supplied `userId`) and deletes the user via Admin API with cascading table cleanup.
 - **Download my backup / Restore my backup:** Friendly non-technical UI wrapping portable JSON backup files with schema `v1` → `v4` migration, validation preview, and full-replacement confirmation.
-- **Collapsible Sidebar + Floating Ask AI:** Fixed `220px ↔ 68px` sticky-flex desktop rail, centered mobile header, pill-shaped bottom-right **Ask AI** button with dismissible first-time tooltip, and persistent slide-over chat drawer. All 3 context permissions default **OFF**.
+- **Collapsible Sidebar + Floating Ask AI:** Fixed `220px ↔ 68px` sticky-flex desktop rail, centered mobile header, pill-shaped bottom-right **Ask AI** button with dismissible first-time tooltip, first-time consent modal (`0/3` default), **New chat** multi-conversation support, personal-context transparency captions, and dedicated **Clear chat history**.
+- **Personal Journal Notes:** Optional date-associated private notes stored under isolated key `herspace-journal-v1` (never automatically sent to Ask AI).
+- **Searchable FAQs:** 4 categories (22 questions) with real-time keyword search, category pills, and keyboard-accessible accordions.
 
 ---
 
@@ -173,7 +175,7 @@ npm --workspace=web run lint
 - **Database-level isolation:** Supabase RLS enforces `auth.uid() = user_id` on every query.
 - **Honest encryption disclosure:** Browser `localStorage` and downloaded backup files are **unencrypted plain text**.
 - **No frontend secrets:** `AI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` stay strictly on `apps/api`.
-- **External font requests:** `Lora` and `DM Sans` load from Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`).
+- **External font requests:** `Fraunces` and `Plus Jakarta Sans` load from Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`).
 
 ---
 

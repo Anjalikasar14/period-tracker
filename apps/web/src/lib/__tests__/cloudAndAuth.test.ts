@@ -22,6 +22,7 @@ import {
 } from '../cloudMigration.ts'
 import { TRACKER_STORAGE_KEY, createDefaultCyclePreferences } from '../storage.ts'
 import {
+  getPasswordStrength,
   getSupabaseConfig,
   isValidSupabaseUrl,
   validateEmail,
@@ -83,6 +84,9 @@ describe('HerSpace Auth, Cloud Sync & Local Migration', () => {
       assert.ok(validateEmail('') !== null)
       assert.equal(validatePassword('safePass123'), null)
       assert.ok(validatePassword('short') !== null)
+      assert.equal(getPasswordStrength('short').label, 'Weak')
+      assert.equal(getPasswordStrength('Password1').label, 'Fair')
+      assert.equal(getPasswordStrength('Strong!Pass99').label, 'Strong')
     })
   })
 

@@ -35,9 +35,9 @@ export function DashboardHeader({
           <SparkleDoodle className="hidden h-7 w-7 shrink-0 sm:block" />
         </div>
         <p className="text-sm leading-relaxed text-ink-secondary">
-          A new day to check in with yourself ♡{' '}
+          Your cycle at a glance.{' '}
           <span className="text-ink-muted">
-            Your cycle, your space, your pace.
+            A little space to understand yourself.
           </span>
         </p>
       </div>

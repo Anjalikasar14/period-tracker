@@ -9,10 +9,17 @@ import {
   clearAllCompanionData,
   clearCompanionMessages,
   createDefaultCompanionPermissions,
+  deriveThreadTitle,
   getCompanionMessageCount,
   loadCompanionData,
   saveCompanionData,
 } from '../companionStorage.ts'
+import {
+  JOURNAL_STORAGE_KEY,
+  clearAllJournalNotes,
+  loadJournalNotes,
+  saveJournalNotes,
+} from '../journalStorage.ts'
 import {
   COMPANION_STORAGE_KEY,
   COMPANION_STORAGE_SCHEMA_VERSION,
@@ -287,6 +294,64 @@ describe('AI Period Companion frontend modules', () => {
 
       assert.equal(mock.store.get('unrelated-app-key'), 'keep-me')
       assert.equal(mock.store.get('period-tracker-data'), '{"schemaVersion":4}')
+    })
+
+    it('supports multiple saved conversation threads (New chat) and deletes all on clearCompanionMessages', () => {
+      const t1 = {
+        id: 'thread-1',
+        title: deriveThreadTitle([
+          { id: 'm1', role: 'user' as const, content: 'First chat question', createdAt: '2026-12-28T10:00:00.000Z' },
+        ]),
+        updatedAt: '2026-12-28T10:00:00.000Z',
+        messages: [
+          { id: 'm1', role: 'user' as const, content: 'First chat question', createdAt: '2026-12-28T10:00:00.000Z' },
+        ],
+      }
+      const t2 = {
+        id: 'thread-2',
+        title: 'Second chat',
+        updatedAt: '2026-12-28T10:05:00.000Z',
+        messages: [
+          { id: 'm2', role: 'user' as const, content: 'Second question', createdAt: '2026-12-28T10:05:00.000Z' },
+          { id: 'm3', role: 'assistant' as const, content: 'Second answer', createdAt: '2026-12-28T10:05:02.000Z' },
+        ],
+      }
+
+      saveCompanionData({
+        schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
+        permissions: { allowPeriodHistory: false, allowDailyLogs: true, allowProfile: false },
+        consentCompleted: true,
+        messages: t2.messages,
+        threads: [t1, t2],
+        activeThreadId: t2.id,
+      })
+
+      assert.equal(getCompanionMessageCount(), 3)
+      assert.equal(loadCompanionData().data.threads?.length, 2)
+
+      // Clear chat history wipes ALL threads while preserving permissions & consent.
+      clearCompanionMessages({ allowPeriodHistory: false, allowDailyLogs: true, allowProfile: false }, true)
+      const after = loadCompanionData().data
+      assert.equal(getCompanionMessageCount(), 0)
+      assert.equal(after.threads?.length, 0)
+      assert.equal(after.messages.length, 0)
+      assert.equal(after.permissions.allowDailyLogs, true)
+      assert.equal(after.consentCompleted, true)
+    })
+
+    it('stores private personal journal notes separately and clears cleanly', () => {
+      mock.store.set('period-tracker-data', '{"schemaVersion":4}')
+      assert.equal(
+        saveJournalNotes([
+          { id: 'n1', date: '2026-12-28', content: 'Felt calmer today.', updatedAt: '2026-12-28T12:00:00.000Z' },
+        ]),
+        true,
+      )
+      assert.equal(loadJournalNotes().length, 1)
+      assert.equal(mock.store.get('period-tracker-data'), '{"schemaVersion":4}')
+      assert.equal(clearAllJournalNotes(), true)
+      assert.equal(mock.store.get(JOURNAL_STORAGE_KEY), undefined)
+      assert.equal(loadJournalNotes().length, 0)
     })
 
     it('resets safely on corrupted JSON or unsupported version', () => {

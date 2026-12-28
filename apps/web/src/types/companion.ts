@@ -33,12 +33,22 @@ export type CompanionMessage = {
   model?: string | null
 }
 
+export type CompanionThread = {
+  id: string
+  title: string
+  updatedAt: string
+  messages: CompanionMessage[]
+}
+
 export type CompanionStorageData = {
   schemaVersion: typeof COMPANION_STORAGE_SCHEMA_VERSION
   permissions: CompanionPermissions
   /** Distinguishes "not yet asked" (false/undefined) from an explicit 0/3 choice (true). */
   consentCompleted?: boolean
   messages: CompanionMessage[]
+  /** Optional multi-conversation threads (backward compatible with legacy single-thread data). */
+  threads?: CompanionThread[]
+  activeThreadId?: string
 }
 
 export type CompanionStatusResponse = {

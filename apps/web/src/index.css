@@ -5,7 +5,7 @@
   --color-canvas: #fff7f5;
   --color-surface: #ffffff;
   --color-surface-muted: #f5dde3;
-  --color-border-soft: #ebd4da;
+  --color-border-soft: #e6cfd6;
   --color-border-strong: #9b7482;
 
   /* Berry Crush ink hierarchy (WCAG 2.2 AA contrast) */
@@ -65,14 +65,14 @@
   --color-plum-600: #4a5d3e;
   --color-plum-700: #38472e;
 
-  /* Editorial serif + friendly modern sans pairing */
-  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
-  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Distinctive editorial serif + warm humanist sans pairing */
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Soft Pinterest wellness-journal elevation */
-  --shadow-soft: 0 2px 6px rgba(113, 59, 80, 0.1), 0 10px 26px -12px rgba(113, 59, 80, 0.24);
-  --shadow-card: 0 1px 2px rgba(60, 35, 48, 0.04), 0 12px 28px -18px rgba(113, 59, 80, 0.16);
-  --shadow-modal: 0 24px 60px -16px rgba(60, 35, 48, 0.28);
+  /* Quiet stationery-inspired elevation (hierarchy via borders, typography & whitespace) */
+  --shadow-soft: 0 1px 2px rgba(113, 59, 80, 0.08), 0 6px 16px -10px rgba(113, 59, 80, 0.18);
+  --shadow-card: 0 1px 2px rgba(60, 35, 48, 0.03);
+  --shadow-modal: 0 18px 44px -14px rgba(60, 35, 48, 0.24);
 }
 
 @layer base {
@@ -89,19 +89,18 @@
     min-height: 100svh;
     background-color: var(--color-canvas);
     background-image:
-      radial-gradient(circle at 10% 6%, rgba(245, 221, 227, 0.55), transparent 34%),
-      radial-gradient(circle at 92% 14%, rgba(198, 210, 184, 0.26), transparent 34%),
-      radial-gradient(circle at 82% 88%, rgba(242, 215, 167, 0.16), transparent 32%),
-      radial-gradient(rgba(113, 59, 80, 0.045) 1px, transparent 1px);
-    background-size: auto, auto, auto, 24px 24px;
+      radial-gradient(ellipse at 0% 0%, rgba(245, 221, 227, 0.36), transparent 46%),
+      radial-gradient(ellipse at 100% 100%, rgba(198, 210, 184, 0.2), transparent 44%);
     color: var(--color-ink);
   }
 
   h1,
   h2 {
     font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 60, 'WONK' 0;
     color: var(--color-burgundy-700);
     font-feature-settings: 'liga' 1, 'kern' 1;
+    letter-spacing: -0.015em;
   }
 
   button {

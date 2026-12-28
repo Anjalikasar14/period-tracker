@@ -63,6 +63,42 @@ export function validatePassword(raw: string): string | null {
   return null
 }
 
+export function getPasswordStrength(raw: string): {
+  label: 'Weak' | 'Fair' | 'Strong'
+  score: 1 | 2 | 3
+  hint: string
+} {
+  if (raw.length < 8) {
+    return {
+      label: 'Weak',
+      score: 1,
+      hint: 'Use at least 8 characters.',
+    }
+  }
+  const hasLower = /[a-z]/.test(raw)
+  const hasUpper = /[A-Z]/.test(raw)
+  const hasNumber = /\d/.test(raw)
+  const hasSymbol = /[^A-Za-z0-9]/.test(raw)
+  const variety = [hasLower, hasUpper, hasNumber, hasSymbol].filter(
+    Boolean,
+  ).length
+  if (raw.length >= 12 && variety >= 3) {
+    return { label: 'Strong', score: 3, hint: 'Great password length & mix.' }
+  }
+  if (variety >= 2) {
+    return {
+      label: 'Fair',
+      score: 2,
+      hint: 'Add uppercase letters, numbers, or symbols to make it stronger.',
+    }
+  }
+  return {
+    label: 'Weak',
+    score: 1,
+    hint: 'Mix letters, numbers, or symbols for stronger protection.',
+  }
+}
+
 function mapAuthUser(raw: unknown): AuthUser | null {
   if (typeof raw !== 'object' || raw === null) return null
   const record = raw as {
@@ -412,11 +448,12 @@ export async function fetchCurrentAuthUser(
 export async function signOutAuth(
   accessToken: string | null,
   config: SupabaseConfig = getSupabaseConfig(),
+  scope: 'local' | 'global' = 'local',
 ): Promise<void> {
   saveStoredSession(null)
   if (!config.configured || !accessToken) return
   try {
-    await authFetch(config, '/auth/v1/logout', {
+    await authFetch(config, `/auth/v1/logout?scope=${scope}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
     })

@@ -5,8 +5,12 @@ import {
   type CompanionMessage,
   type CompanionPermissions,
   type CompanionStorageData,
+  type CompanionThread,
 } from '../types/companion'
 import type { StorageError } from '../types/tracker'
+
+export const DEFAULT_THREAD_ID = 'thread-default'
+const MAX_THREADS = 20
 
 /**
  * Privacy-first default: ALL personal context sharing permissions start OFF.
@@ -26,7 +30,16 @@ export function createEmptyCompanionData(): CompanionStorageData {
     permissions: createDefaultCompanionPermissions(),
     consentCompleted: false,
     messages: [],
+    threads: [],
+    activeThreadId: DEFAULT_THREAD_ID,
   }
+}
+
+export function deriveThreadTitle(messages: readonly CompanionMessage[]): string {
+  const firstUser = messages.find((m) => m.role === 'user')
+  if (!firstUser) return 'New chat'
+  const compact = firstUser.content.replace(/\s+/g, ' ').trim()
+  return compact.length > 42 ? `${compact.slice(0, 42)}…` : compact
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -94,6 +107,47 @@ function sanitizeMessages(raw: unknown): CompanionMessage[] {
   return cleaned.slice(-MAX_COMPANION_MESSAGES)
 }
 
+function sanitizeThreads(
+  rawThreads: unknown,
+  fallbackMessages: CompanionMessage[],
+): CompanionThread[] {
+  if (Array.isArray(rawThreads)) {
+    const cleaned: CompanionThread[] = []
+    for (const item of rawThreads) {
+      if (!isPlainObject(item)) continue
+      if (typeof item.id !== 'string' || item.id.trim() === '') continue
+      const messages = sanitizeMessages(item.messages)
+      if (messages.length === 0) continue
+      cleaned.push({
+        id: item.id,
+        title:
+          typeof item.title === 'string' && item.title.trim().length > 0
+            ? item.title.trim().slice(0, 60)
+            : deriveThreadTitle(messages),
+        updatedAt:
+          typeof item.updatedAt === 'string'
+            ? item.updatedAt
+            : messages[messages.length - 1].createdAt,
+        messages,
+      })
+    }
+    if (cleaned.length > 0) return cleaned.slice(-MAX_THREADS)
+  }
+
+  if (fallbackMessages.length > 0) {
+    return [
+      {
+        id: DEFAULT_THREAD_ID,
+        title: deriveThreadTitle(fallbackMessages),
+        updatedAt: fallbackMessages[fallbackMessages.length - 1].createdAt,
+        messages: fallbackMessages,
+      },
+    ]
+  }
+
+  return []
+}
+
 function classifyError(error: unknown): StorageError {
   if (
     error instanceof DOMException &&
@@ -103,27 +157,25 @@ function classifyError(error: unknown): StorageError {
     return {
       kind: 'quota-exceeded',
       message:
-        'Browser storage is full — companion chat changes are kept in memory only for this session.',
+        'Browser storage is full — Ask AI changes are kept in memory only for this session.',
     }
   }
   if (error instanceof DOMException && error.name === 'SecurityError') {
     return {
       kind: 'unavailable',
       message:
-        'Browser storage is blocked — companion chat changes will not survive a refresh.',
+        'Browser storage is blocked — Ask AI changes will not survive a refresh.',
     }
   }
   return {
     kind: 'unknown',
-    message:
-      'Could not save companion chat history in this browser session.',
+    message: 'Could not save Ask AI chat history in this browser session.',
   }
 }
 
 /**
- * Loads AI Companion chat history & opt-in permissions from its own dedicated
- * localStorage key ('period-tracker-companion-v1'), completely separate from
- * schema v4 period tracking data ('period-tracker-data').
+ * Loads Ask AI chat history, conversation threads, consent flag & opt-in
+ * permissions from its dedicated localStorage key ('period-tracker-companion-v1').
  */
 export function loadCompanionData(): {
   data: CompanionStorageData
@@ -136,7 +188,7 @@ export function loadCompanionData(): {
     return {
       data: createEmptyCompanionData(),
       warning:
-        'Browser storage is unavailable — companion chat will stay in memory only.',
+        'Browser storage is unavailable — Ask AI chat will stay in memory only.',
     }
   }
 
@@ -166,12 +218,29 @@ export function loadCompanionData(): {
     }
   }
 
+  const legacyMessages = sanitizeMessages(parsed.messages)
+  const threads = sanitizeThreads(parsed.threads, legacyMessages)
+  const activeThreadId =
+    typeof parsed.activeThreadId === 'string' &&
+    parsed.activeThreadId.trim().length > 0
+      ? parsed.activeThreadId
+      : (threads[threads.length - 1]?.id ?? DEFAULT_THREAD_ID)
+
+  const activeThread = threads.find((t) => t.id === activeThreadId)
+  const messages = activeThread
+    ? activeThread.messages
+    : Array.isArray(parsed.threads)
+      ? []
+      : legacyMessages
+
   return {
     data: {
       schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
       permissions: sanitizePermissions(parsed.permissions),
       consentCompleted: parsed.consentCompleted === true,
-      messages: sanitizeMessages(parsed.messages),
+      messages,
+      threads,
+      activeThreadId,
     },
     warning: null,
   }
@@ -180,11 +249,21 @@ export function loadCompanionData(): {
 export function saveCompanionData(
   data: CompanionStorageData,
 ): { ok: true } | { ok: false; error: StorageError } {
+  const cappedMessages = data.messages.slice(-MAX_COMPANION_MESSAGES)
+  const cappedThreads = data.threads
+    ? data.threads.slice(-MAX_THREADS).map((thread) => ({
+        ...thread,
+        messages: thread.messages.slice(-MAX_COMPANION_MESSAGES),
+      }))
+    : undefined
+
   const capped: CompanionStorageData = {
     schemaVersion: COMPANION_STORAGE_SCHEMA_VERSION,
     permissions: data.permissions,
     consentCompleted: data.consentCompleted === true,
-    messages: data.messages.slice(-MAX_COMPANION_MESSAGES),
+    messages: cappedMessages,
+    ...(cappedThreads ? { threads: cappedThreads } : {}),
+    ...(data.activeThreadId ? { activeThreadId: data.activeThreadId } : {}),
   }
 
   try {
@@ -196,8 +275,8 @@ export function saveCompanionData(
 }
 
 /**
- * Clears ONLY chat messages while preserving the user's permission toggles,
- * explicit consent flag, and all unrelated browser keys (including period-tracker-data).
+ * Deletes ALL Ask AI conversations (every thread and message) while preserving
+ * permission toggles, explicit consent flag, and all unrelated browser keys.
  */
 export function clearCompanionMessages(
   currentPermissions: CompanionPermissions,
@@ -208,12 +287,14 @@ export function clearCompanionMessages(
     permissions: currentPermissions,
     consentCompleted,
     messages: [],
+    threads: [],
+    activeThreadId: DEFAULT_THREAD_ID,
   })
 }
 
 /**
- * Completely removes the Ask AI localStorage key (chat history, permissions,
- * and consent flag) without touching period-tracker-data or unrelated keys.
+ * Completely removes the Ask AI localStorage key (chat history, threads,
+ * permissions, and consent flag) without touching period-tracker-data or unrelated keys.
  */
 export function clearAllCompanionData():
   | { ok: true }
@@ -227,5 +308,9 @@ export function clearAllCompanionData():
 }
 
 export function getCompanionMessageCount(): number {
-  return loadCompanionData().data.messages.length
+  const loaded = loadCompanionData().data
+  if (loaded.threads && loaded.threads.length > 0) {
+    return loaded.threads.reduce((sum, thread) => sum + thread.messages.length, 0)
+  }
+  return loaded.messages.length
 }

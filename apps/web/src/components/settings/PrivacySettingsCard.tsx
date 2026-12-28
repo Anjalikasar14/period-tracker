@@ -127,7 +127,7 @@ export function PrivacySettingsCard({
             </p>
             <p className="text-xs leading-relaxed">
               <strong>External font requests:</strong> Typography ke liye{' '}
-              <em>Lora</em> aur <em>DM Sans</em> Google Fonts (
+              <em>Fraunces</em> aur <em>Plus Jakarta Sans</em> Google Fonts (
               <code className="font-mono">fonts.googleapis.com</code> /{' '}
               <code className="font-mono">fonts.gstatic.com</code>) se load
               hote hain. Ye sirf standard font requests hain — inme tumhara
