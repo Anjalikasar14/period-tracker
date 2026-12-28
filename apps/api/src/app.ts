@@ -16,12 +16,18 @@ import type {
   CompanionChatSuccessResponse,
   CompanionStatusResponse,
 } from './types.js'
+import {
+  createSupabaseAuthAdapter,
+  extractBearerToken,
+  type SupabaseAuthAdapter,
+} from './supabaseAuth.js'
 import { validateChatRequest } from './validation.js'
 
 export type CompanionAppDependencies = {
   config: AppConfig
   provider: CompanionAIProvider
   rateLimiter?: RateLimiter
+  supabaseAuth?: SupabaseAuthAdapter
 }
 
 function setSecurityHeaders(res: http.ServerResponse) {
@@ -43,8 +49,8 @@ function applyCorsHeaders(
   if (allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Vary', 'Origin')
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
     res.setHeader('Access-Control-Max-Age', '600')
   }
 }
@@ -105,6 +111,8 @@ export function createCompanionServer(deps: CompanionAppDependencies): http.Serv
       deps.config.rateLimitMaxRequests,
       deps.config.rateLimitWindowMs,
     )
+  const supabaseAuth =
+    deps.supabaseAuth ?? createSupabaseAuthAdapter(deps.config)
 
   return http.createServer(async (req, res) => {
     applyCorsHeaders(req, res, deps.config.allowedOrigins)
@@ -123,8 +131,68 @@ export function createCompanionServer(deps: CompanionAppDependencies): http.Serv
     if (method === 'GET' && pathname === '/api/health') {
       sendJson(res, 200, {
         status: 'ok',
-        service: 'period-tracker-api',
+        service: 'herspace-api',
       })
+      return
+    }
+
+    if (method === 'GET' && pathname === '/api/auth/status') {
+      sendJson(res, 200, {
+        configured: supabaseAuth.isConfigured,
+        canDeleteAccounts: supabaseAuth.canDeleteAccounts,
+      })
+      return
+    }
+
+    if (method === 'DELETE' && pathname === '/api/account') {
+      const rateResult = rateLimiter.check(getClientIp(req))
+      if (!rateResult.allowed) {
+        res.setHeader('Retry-After', String(rateResult.retryAfterSeconds))
+        sendJson(res, 429, {
+          code: 'RATE_LIMITED',
+          message: `Too many requests. Please wait ${rateResult.retryAfterSeconds}s before trying again.`,
+        })
+        return
+      }
+
+      if (!supabaseAuth.canDeleteAccounts) {
+        sendJson(res, 503, {
+          code: 'ACCOUNT_DELETE_NOT_CONFIGURED',
+          message:
+            'Server-side account deletion is not configured yet. Set SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in apps/api/.env.',
+        })
+        return
+      }
+
+      const token = extractBearerToken(req.headers.authorization)
+      if (!token) {
+        sendJson(res, 401, {
+          code: 'UNAUTHORIZED',
+          message: 'Please sign in before deleting your account.',
+        })
+        return
+      }
+
+      // Always verify identity server-side — never trust a client-supplied user_id.
+      const verified = await supabaseAuth.verifyAccessToken(token)
+      if (!verified.ok) {
+        sendJson(res, verified.statusCode, {
+          code: verified.code,
+          message: verified.message,
+        })
+        return
+      }
+
+      const deletion = await supabaseAuth.deleteUser(verified.user.id)
+      if (!deletion.ok) {
+        sendJson(res, deletion.statusCode, {
+          code: deletion.code,
+          message: deletion.message,
+        })
+        return
+      }
+
+      sendJson(res, 200, { deleted: true })
       return
     }
 

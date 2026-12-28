@@ -16,19 +16,26 @@ import { ProviderRequestError } from '../providers/types.js'
 import { createUnconfiguredProvider } from '../providers/unconfiguredProvider.js'
 import { RateLimiter } from '../rateLimit.js'
 import { buildSystemPrompt, detectSafetyNotice } from '../safety.js'
+import { extractBearerToken, type SupabaseAuthAdapter } from '../supabaseAuth.js'
 import { validateChatRequest } from '../validation.js'
 
 async function withServer(
   provider: CompanionAIProvider,
   rateLimiter: RateLimiter | undefined,
   fn: (baseUrl: string) => Promise<void>,
+  supabaseAuth?: SupabaseAuthAdapter,
 ) {
   const config = loadConfig({
     ALLOWED_ORIGINS: 'http://localhost:5173',
     RATE_LIMIT_MAX_REQUESTS: '20',
     RATE_LIMIT_WINDOW_MS: '60000',
   })
-  const server = createCompanionServer({ config, provider, rateLimiter })
+  const server = createCompanionServer({
+    config,
+    provider,
+    rateLimiter,
+    supabaseAuth,
+  })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address() as AddressInfo
@@ -593,6 +600,95 @@ describe('apps/api companion modules', () => {
         })
         assert.equal(rateLimited.status, 429)
       })
+    })
+  })
+
+  describe('auth status & account deletion (DELETE /api/account)', () => {
+    it('extracts Bearer tokens strictly', () => {
+      assert.equal(extractBearerToken('Bearer abc.def.ghi'), 'abc.def.ghi')
+      assert.equal(extractBearerToken('Basic xyz'), null)
+      assert.equal(extractBearerToken(undefined), null)
+    })
+
+    it('returns honest 503 when server-side deletion is not configured', async () => {
+      const fakeAuth: SupabaseAuthAdapter = {
+        isConfigured: false,
+        canDeleteAccounts: false,
+        async verifyAccessToken() {
+          return { ok: false, statusCode: 503, code: 'AUTH_NOT_CONFIGURED', message: 'unconfigured' }
+        },
+        async deleteUser() {
+          return { ok: false, statusCode: 503, code: 'ACCOUNT_DELETE_NOT_CONFIGURED', message: 'unconfigured' }
+        },
+      }
+
+      await withServer(
+        createUnconfiguredProvider(),
+        undefined,
+        async (baseUrl) => {
+          const statusRes = await fetch(`${baseUrl}/api/auth/status`)
+          assert.equal(statusRes.status, 200)
+          const statusJson = (await statusRes.json()) as {
+            configured: boolean
+            canDeleteAccounts: boolean
+          }
+          assert.equal(statusJson.configured, false)
+          assert.equal(statusJson.canDeleteAccounts, false)
+
+          const delRes = await fetch(`${baseUrl}/api/account`, {
+            method: 'DELETE',
+          })
+          assert.equal(delRes.status, 503)
+        },
+        fakeAuth,
+      )
+    })
+
+    it('rejects missing/invalid tokens (401) and deletes ONLY the verified user ID', async () => {
+      let deletedUserId: string | null = null
+      const fakeAuth: SupabaseAuthAdapter = {
+        isConfigured: true,
+        canDeleteAccounts: true,
+        async verifyAccessToken(token) {
+          if (token === 'valid-jwt') {
+            return { ok: true, user: { id: 'verified-user-1', email: 'u@example.com' } }
+          }
+          return { ok: false, statusCode: 401, code: 'UNAUTHORIZED', message: 'invalid token' }
+        },
+        async deleteUser(userId) {
+          deletedUserId = userId
+          return { ok: true }
+        },
+      }
+
+      await withServer(
+        createUnconfiguredProvider(),
+        undefined,
+        async (baseUrl) => {
+          const missing = await fetch(`${baseUrl}/api/account`, { method: 'DELETE' })
+          assert.equal(missing.status, 401)
+
+          const invalid = await fetch(`${baseUrl}/api/account`, {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer bad-jwt' },
+          })
+          assert.equal(invalid.status, 401)
+          assert.equal(deletedUserId, null)
+
+          // Even if a malicious client passes another userId in the body, server ignores it.
+          const okRes = await fetch(`${baseUrl}/api/account`, {
+            method: 'DELETE',
+            headers: {
+              Authorization: 'Bearer valid-jwt',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ userId: 'attacker-target-id' }),
+          })
+          assert.equal(okRes.status, 200)
+          assert.equal(deletedUserId, 'verified-user-1')
+        },
+        fakeAuth,
+      )
     })
   })
 })

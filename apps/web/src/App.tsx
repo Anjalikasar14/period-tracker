@@ -6,7 +6,8 @@ import {
   isValidDateString,
   parseDateToUtcMs,
 } from '@period-tracker/shared'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AuthView } from './components/auth/AuthView'
 import { CalendarView } from './components/calendar/CalendarView'
 import { FloatingAICompanion } from './components/companion/FloatingAICompanion'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
@@ -15,6 +16,8 @@ import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
 import { Sidebar } from './components/layout/Sidebar'
 import { CycleSetupModal } from './components/onboarding/CycleSetupModal'
+import { WelcomeTourModal } from './components/onboarding/WelcomeTourModal'
+import { AccountPrivacyCard } from './components/settings/AccountPrivacyCard'
 import { DataBackupCard } from './components/settings/DataBackupCard'
 import { MyProfileCard } from './components/settings/MyProfileCard'
 import { PrivacySettingsCard } from './components/settings/PrivacySettingsCard'
@@ -23,6 +26,18 @@ import { WhiteBlossom } from './components/ui/Botanicals'
 import { Card } from './components/ui/Card'
 import { CheckIcon, CrescentIcon, InfoIcon, PlusIcon } from './components/ui/Icons'
 import { NAV_ITEMS } from './data/mockData'
+import {
+  detectLocalMigrationCandidate,
+  markUserLocalDataMigrated,
+  migrateLocalDataToCloud,
+} from './lib/cloudMigration'
+import {
+  deleteCloudDailyLogByDate,
+  deleteCloudPeriodByStartDate,
+  pullCloudSnapshot,
+  pushCloudSnapshot,
+  requestAccountDeletion,
+} from './lib/cloudSync'
 import {
   computePeriodSelectionDiff,
   expandPeriodsToSortedDates,
@@ -36,6 +51,18 @@ import {
   readRawStoredTrackerData,
   saveTrackerData,
 } from './lib/storage'
+import {
+  consumeRecoveryHashFromUrl,
+  getSupabaseConfig,
+  loadStoredSession,
+  refreshAuthSession,
+  signOutAuth,
+} from './lib/supabaseClient'
+import type {
+  AuthSession,
+  LocalMigrationCandidate,
+  SyncState,
+} from './types/auth'
 import {
   TRACKER_STORAGE_SCHEMA_VERSION,
   type CalendarMonth,
@@ -179,14 +206,52 @@ type PeriodSelectionState = {
   error: string | null
 }
 
+const WELCOME_TOUR_DONE_KEY = 'herspace-welcome-tour-done'
+
+function readWelcomeTourDone(): boolean {
+  try {
+    return window.localStorage.getItem(WELCOME_TOUR_DONE_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
+function writeWelcomeTourDone() {
+  try {
+    window.localStorage.setItem(WELCOME_TOUR_DONE_KEY, '1')
+  } catch {
+    // Non-fatal if browser storage is blocked.
+  }
+}
+
 function App() {
   const [todayDate] = useState<DateString>(() => getTodayDateString())
   const [initialLoad] = useState(() => loadTrackerData(todayDate))
+  const supabaseConfig = useMemo(() => getSupabaseConfig(), [])
 
   const [activeNav, setActiveNav] = useState<NavId>('dashboard')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isCompanionOpen, setIsCompanionOpen] = useState(false)
+  const [recoverySession, setRecoverySession] = useState<AuthSession | null>(
+    () => consumeRecoveryHashFromUrl(),
+  )
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    supabaseConfig.configured ? loadStoredSession() : null,
+  )
+  const [isAuthViewOpen, setIsAuthViewOpen] = useState<boolean>(
+    () => recoverySession !== null,
+  )
+  const [syncState, setSyncState] = useState<SyncState>({ status: 'local-only' })
+  const [migrationCandidate, setMigrationCandidate] =
+    useState<LocalMigrationCandidate | null>(null)
+  const [isMigrating, setIsMigrating] = useState(false)
+  const [migrationMessage, setMigrationMessage] = useState<{
+    kind: 'success' | 'error'
+    text: string
+  } | null>(null)
+  const [isWelcomeTourOpen, setIsWelcomeTourOpen] = useState(false)
+  const [, setTourDone] = useState<boolean>(() => readWelcomeTourDone())
   const [visibleMonth, setVisibleMonth] = useState<CalendarMonth>(() =>
     getCalendarMonthFromDate(todayDate),
   )
@@ -293,6 +358,145 @@ function App() {
 
   const currentDailyLog = logsByDate[selectedDate] ?? EMPTY_DAILY_LOG
 
+  const ensureValidSession = useCallback(async (): Promise<AuthSession | null> => {
+    if (!authSession || !supabaseConfig.configured) return null
+    const nowSec = Math.floor(Date.now() / 1000)
+    if (authSession.expiresAt - nowSec > 60) {
+      return authSession
+    }
+    const refreshed = await refreshAuthSession(
+      authSession.refreshToken,
+      supabaseConfig,
+    )
+    if (!refreshed.ok) {
+      setAuthSession(null)
+      setSyncState({ status: 'local-only' })
+      return null
+    }
+    setAuthSession(refreshed.data)
+    return refreshed.data
+  }, [authSession, supabaseConfig])
+
+  const syncFromCloud = useCallback(
+    async (session: AuthSession) => {
+      if (!supabaseConfig.configured) return
+      setSyncState({ status: 'syncing' })
+      const pulled = await pullCloudSnapshot(session.accessToken, supabaseConfig)
+      if (!pulled.ok) {
+        setSyncState({
+          status: 'error',
+          message: pulled.message,
+          lastSyncedAt: null,
+        })
+        return
+      }
+
+      const hasCloudData =
+        pulled.data.periodRecords.length > 0 ||
+        Object.keys(pulled.data.logsByDate).length > 0 ||
+        Boolean(pulled.data.cyclePreferences.displayName)
+
+      if (hasCloudData) {
+        setPeriodRecords(pulled.data.periodRecords)
+        setLogsByDate(pulled.data.logsByDate)
+        setCyclePreferences(pulled.data.cyclePreferences)
+        saveTrackerData({
+          schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+          periodRecords: pulled.data.periodRecords,
+          logsByDate: pulled.data.logsByDate,
+          cyclePreferences: pulled.data.cyclePreferences,
+        })
+        setLoggerResetKey((c) => c + 1)
+        setProfileResetKey((c) => c + 1)
+        setMigrationCandidate(null)
+      } else {
+        // Cloud account is empty — offer safe opt-in migration if local records exist.
+        const candidate = detectLocalMigrationCandidate(
+          session.user.id,
+          todayDate,
+        )
+        setMigrationCandidate(candidate)
+      }
+
+      setSyncState({
+        status: 'idle',
+        lastSyncedAt: new Date().toISOString(),
+      })
+    },
+    [supabaseConfig, todayDate],
+  )
+
+  useEffect(() => {
+    if (!authSession || !supabaseConfig.configured) return
+    let active = true
+
+    async function hydrateCloudSession(current: AuthSession) {
+      const nowSec = Math.floor(Date.now() / 1000)
+      let valid: AuthSession = current
+      if (current.expiresAt - nowSec <= 60) {
+        const refreshed = await refreshAuthSession(
+          current.refreshToken,
+          supabaseConfig,
+        )
+        if (!active) return
+        if (!refreshed.ok) {
+          setAuthSession(null)
+          setSyncState({ status: 'local-only' })
+          return
+        }
+        valid = refreshed.data
+        setAuthSession(valid)
+      }
+
+      const pulled = await pullCloudSnapshot(valid.accessToken, supabaseConfig)
+      if (!active) return
+      if (!pulled.ok) {
+        setSyncState({
+          status: 'error',
+          message: pulled.message,
+          lastSyncedAt: null,
+        })
+        return
+      }
+
+      const hasCloudData =
+        pulled.data.periodRecords.length > 0 ||
+        Object.keys(pulled.data.logsByDate).length > 0 ||
+        Boolean(pulled.data.cyclePreferences.displayName)
+
+      if (hasCloudData) {
+        setPeriodRecords(pulled.data.periodRecords)
+        setLogsByDate(pulled.data.logsByDate)
+        setCyclePreferences(pulled.data.cyclePreferences)
+        saveTrackerData({
+          schemaVersion: TRACKER_STORAGE_SCHEMA_VERSION,
+          periodRecords: pulled.data.periodRecords,
+          logsByDate: pulled.data.logsByDate,
+          cyclePreferences: pulled.data.cyclePreferences,
+        })
+        setLoggerResetKey((c) => c + 1)
+        setProfileResetKey((c) => c + 1)
+        setMigrationCandidate(null)
+      } else {
+        setMigrationCandidate(
+          detectLocalMigrationCandidate(valid.user.id, todayDate),
+        )
+      }
+
+      setSyncState({
+        status: 'idle',
+        lastSyncedAt: new Date().toISOString(),
+      })
+    }
+
+    void hydrateCloudSession(authSession)
+    return () => {
+      active = false
+    }
+    // Run on session identity change only; manual sync uses handleSyncNow.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authSession?.user.id, supabaseConfig.configured])
+
   function persistSnapshot(
     nextPeriodRecords: PeriodLogEntry[],
     nextLogsByDate: Record<DateString, DailyLogEntry>,
@@ -307,11 +511,130 @@ function App() {
 
     if (result.ok) {
       setStorageError(null)
-      return true
+    } else {
+      setStorageError(result.error)
     }
 
-    setStorageError(result.error)
-    return false
+    // Best-effort idempotent background cloud sync when authenticated.
+    if (authSession && supabaseConfig.configured) {
+      const removedStarts = periodRecords
+        .map((r) => r.startDate)
+        .filter((d) => !nextPeriodRecords.some((n) => n.startDate === d))
+      const removedLogDates = Object.keys(logsByDate).filter(
+        (d) => !(d in nextLogsByDate),
+      )
+
+      setSyncState({ status: 'syncing' })
+      void ensureValidSession().then(async (valid) => {
+        if (!valid) return
+        const pushed = await pushCloudSnapshot(
+          valid.user.id,
+          valid.accessToken,
+          {
+            periodRecords: nextPeriodRecords,
+            logsByDate: nextLogsByDate,
+            cyclePreferences: nextPreferences,
+          },
+          supabaseConfig,
+        )
+        await Promise.all([
+          ...removedStarts.map((d) =>
+            deleteCloudPeriodByStartDate(valid.accessToken, d, supabaseConfig),
+          ),
+          ...removedLogDates.map((d) =>
+            deleteCloudDailyLogByDate(valid.accessToken, d, supabaseConfig),
+          ),
+        ])
+        if (pushed.ok) {
+          setSyncState({
+            status: 'idle',
+            lastSyncedAt: new Date().toISOString(),
+          })
+        } else {
+          setSyncState({
+            status: 'error',
+            message: pushed.message,
+            lastSyncedAt: null,
+          })
+        }
+      })
+    }
+
+    return result.ok
+  }
+
+  async function handleRunMigration() {
+    if (!authSession || !migrationCandidate || isMigrating) return
+    setIsMigrating(true)
+    setMigrationMessage(null)
+    const valid = await ensureValidSession()
+    if (!valid) {
+      setIsMigrating(false)
+      setMigrationMessage({
+        kind: 'error',
+        text: 'Session expired. Please sign in again. Your local data was NOT deleted.',
+      })
+      return
+    }
+    const res = await migrateLocalDataToCloud(
+      valid.user.id,
+      valid.accessToken,
+      migrationCandidate,
+      supabaseConfig,
+    )
+    setIsMigrating(false)
+    if (!res.ok) {
+      setMigrationMessage({ kind: 'error', text: res.message })
+      return
+    }
+    setMigrationCandidate(null)
+    setMigrationMessage({
+      kind: 'success',
+      text: 'Your local HerSpace data is now safely synced to your account ♡',
+    })
+    setSyncState({ status: 'idle', lastSyncedAt: new Date().toISOString() })
+  }
+
+  function handleSkipMigration() {
+    if (authSession) {
+      markUserLocalDataMigrated(authSession.user.id)
+    }
+    setMigrationCandidate(null)
+  }
+
+  async function handleSignOut() {
+    await signOutAuth(authSession?.accessToken ?? null, supabaseConfig)
+    setAuthSession(null)
+    setMigrationCandidate(null)
+    setMigrationMessage(null)
+    setSyncState({ status: 'local-only' })
+  }
+
+  async function handleDeleteAccount(): Promise<
+    { ok: true } | { ok: false; message: string }
+  > {
+    const valid = await ensureValidSession()
+    if (!valid) {
+      return {
+        ok: false,
+        message: 'Your session expired. Please sign in again before deleting.',
+      }
+    }
+    const deleted = await requestAccountDeletion(valid.accessToken)
+    if (!deleted.ok) {
+      return deleted
+    }
+    await signOutAuth(null, supabaseConfig)
+    setAuthSession(null)
+    setSyncState({ status: 'local-only' })
+    handleClearAllData()
+    return { ok: true }
+  }
+
+  function handleFinishWelcomeTour() {
+    writeWelcomeTourDone()
+    setTourDone(true)
+    setIsWelcomeTourOpen(false)
   }
 
   function handleSelectNav(nextNav: NavId) {
@@ -663,7 +986,29 @@ function App() {
     }
   }
 
-  const isAnyOverlayOpen = isMobileMenuOpen || isCycleSetupOpen || isCompanionOpen
+  const isAnyOverlayOpen =
+    isMobileMenuOpen || isCycleSetupOpen || isCompanionOpen || isWelcomeTourOpen
+
+  if (isAuthViewOpen) {
+    return (
+      <div className="min-h-svh bg-canvas px-4 text-ink">
+        <AuthView
+          recoverySession={recoverySession}
+          onAuthenticated={(session) => {
+            setAuthSession(session)
+            setRecoverySession(null)
+            setIsAuthViewOpen(false)
+            setActiveNav('dashboard')
+          }}
+          onPasswordResetDone={() => setRecoverySession(null)}
+          onContinueLocal={() => {
+            setRecoverySession(null)
+            setIsAuthViewOpen(false)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-svh bg-canvas text-ink lg:flex">
@@ -682,7 +1027,9 @@ function App() {
         onCloseMobile={() => setIsMobileMenuOpen(false)}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-        inertWhenModalOpen={isCycleSetupOpen || isCompanionOpen}
+        inertWhenModalOpen={
+          isCycleSetupOpen || isCompanionOpen || isWelcomeTourOpen
+        }
       />
 
       <main
@@ -696,6 +1043,7 @@ function App() {
             <DashboardHeader
               displayName={cyclePreferences.displayName}
               dateLabel={todayLabel}
+              onOpenWelcomeTour={() => setIsWelcomeTourOpen(true)}
             />
           ) : (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -718,6 +1066,69 @@ function App() {
                   <span>Log Period</span>
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Safe opt-in local -> cloud migration banner */}
+          {migrationCandidate && authSession && (
+            <div
+              role="region"
+              aria-label="Move local data to your HerSpace account"
+              className="flex flex-col gap-3 rounded-2xl border border-sage-300 bg-sage-50/90 px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="space-y-0.5">
+                <p className="font-semibold text-sage-800">
+                  Move your local HerSpace data to your account?
+                </p>
+                <p className="text-xs leading-relaxed text-ink-secondary">
+                  Found {migrationCandidate.periodCount}{' '}
+                  {migrationCandidate.periodCount === 1 ? 'period' : 'periods'}{' '}
+                  and {migrationCandidate.dailyLogCount} daily{' '}
+                  {migrationCandidate.dailyLogCount === 1
+                    ? 'check-in'
+                    : 'check-ins'}{' '}
+                  on this device. Your local copy stays untouched if anything
+                  fails.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleSkipMigration}
+                  disabled={isMigrating}
+                  className="min-h-[38px] rounded-full border border-border-strong bg-surface px-4 text-xs font-medium text-ink-secondary hover:bg-surface-muted"
+                >
+                  Keep device-only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRunMigration()}
+                  disabled={isMigrating}
+                  className="min-h-[38px] rounded-full bg-sage-700 px-4 text-xs font-semibold text-surface hover:bg-sage-800 disabled:opacity-50"
+                >
+                  {isMigrating ? 'Moving…' : 'Move to my account'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {migrationMessage && (
+            <div
+              role={migrationMessage.kind === 'error' ? 'alert' : 'status'}
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${
+                migrationMessage.kind === 'success'
+                  ? 'border-sage-300 bg-sage-50 text-sage-800'
+                  : 'border-dusty-300 bg-dusty-50 text-burgundy-700'
+              }`}
+            >
+              <span>{migrationMessage.text}</span>
+              <button
+                type="button"
+                onClick={() => setMigrationMessage(null)}
+                className="text-xs font-semibold underline-offset-4 hover:underline"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
@@ -915,11 +1326,26 @@ function App() {
               onOpenProfile={() => handleSelectNav('profile')}
             />
           ) : activeNav === 'profile' ? (
-            <MyProfileCard
-              key={profileResetKey}
-              preferences={cyclePreferences}
-              onSavePreferences={handleSaveProfilePreferences}
-            />
+            <div className="space-y-6">
+              <MyProfileCard
+                key={profileResetKey}
+                preferences={cyclePreferences}
+                onSavePreferences={handleSaveProfilePreferences}
+              />
+              <AccountPrivacyCard
+                isCloudConfigured={supabaseConfig.configured}
+                session={authSession}
+                syncState={syncState}
+                onOpenAuth={() => setIsAuthViewOpen(true)}
+                onSyncNow={() => {
+                  if (authSession) void syncFromCloud(authSession)
+                }}
+                onSignOut={() => void handleSignOut()}
+                onOpenWelcomeTour={() => setIsWelcomeTourOpen(true)}
+                onOpenAskAI={() => setIsCompanionOpen(true)}
+                onDeleteAccount={handleDeleteAccount}
+              />
+            </div>
           ) : activeNav === 'settings' ? (
             <div className="space-y-6">
               <DataBackupCard
@@ -978,8 +1404,15 @@ function App() {
         />
       )}
 
-      {/* Persistent floating AI Companion button & right-side chat panel */}
-      {!isCycleSetupOpen && (
+      {/* Optional, skippable 6-step HerSpace welcome tour */}
+      <WelcomeTourModal
+        isOpen={isWelcomeTourOpen}
+        onFinish={handleFinishWelcomeTour}
+        onSkip={handleFinishWelcomeTour}
+      />
+
+      {/* Persistent floating Ask AI button & right-side chat panel */}
+      {!isCycleSetupOpen && !isWelcomeTourOpen && (
         <FloatingAICompanion
           isOpen={isCompanionOpen}
           onOpen={() => setIsCompanionOpen(true)}

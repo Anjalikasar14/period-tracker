@@ -12,6 +12,10 @@ export type AppConfig = {
   rateLimitMaxRequests: number
   rateLimitWindowMs: number
   maxBodyBytes: number
+  supabaseUrl: string | null
+  supabaseAnonKey: string | null
+  supabaseServiceRoleKey: string | null
+  supabaseUrlError: string | null
 }
 
 function parsePositiveInt(
@@ -95,6 +99,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ? validateBaseUrl(rawBaseUrl)
       : { baseUrl: rawBaseUrl, error: null }
 
+  const rawSupabaseUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, '') || null
+  const validatedSupabaseUrl = rawSupabaseUrl
+    ? validateBaseUrl(rawSupabaseUrl)
+    : { baseUrl: '', error: null }
+
   return {
     port: parsePositiveInt(env.PORT, 3001),
     allowedOrigins,
@@ -107,5 +116,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     rateLimitMaxRequests: parsePositiveInt(env.RATE_LIMIT_MAX_REQUESTS, 20),
     rateLimitWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60000, 1000),
     maxBodyBytes: 32 * 1024, // 32 KB strict request limit
+    supabaseUrl: rawSupabaseUrl ? validatedSupabaseUrl.baseUrl : null,
+    supabaseAnonKey: env.SUPABASE_ANON_KEY?.trim() || null,
+    supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY?.trim() || null,
+    supabaseUrlError: rawSupabaseUrl ? validatedSupabaseUrl.error : null,
   }
 }
