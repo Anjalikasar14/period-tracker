@@ -1,32 +1,29 @@
 # HerSpace
 
-*Your cycle, your space, your pace.*
+*Your cycle, your space, your pace.* — *A little space to understand yourself.*
 
-A privacy-first, full-stack women's wellness & cycle tracking web application built with a soft botanical journal aesthetic, a timezone-safe shared cycle calculation engine, local-first browser storage, and a consent-gated **Ask AI** assistant.
+A privacy-first, full-stack women's wellness & cycle-tracking platform featuring a **Pink Pinterest × Soft Botanical** design system, a timezone-safe shared cycle calculation engine, optional **Supabase Auth + PostgreSQL (RLS)** cloud sync, safe local-to-cloud migration, user-friendly backups, and a consent-gated **Ask AI** assistant.
 
 > **Disclaimer:** Cycle forecasts, ovulation windows, and **Ask AI** responses are informational estimates for education and personal wellness only. They are **not** medical advice, diagnosis, treatment, or contraception guidance.
 
-*(Note: The GitHub repository remains named `period-tracker` for continuity.)*
+*(The GitHub repository retains the name `period-tracker` for continuity.)*
 
 ---
 
-## Features
+## Key Features
 
-- **Unified Period Logging (`Log Period`):** Single inline tick/untick calendar selection flow with pre-ticked saved dates, diff preview, and explicit confirmation before modifying or removing existing periods.
-- **Interactive Monthly Calendar:** Month navigation, `Today` jump, arrow-key roving focus, period start/end/ongoing highlighting, daily flow indicators (distinguishing explicit `No bleeding` from unlogged days), mood & symptom markers, and optional estimated ovulation/fertile windows.
-- **Daily Check-In:** Per-date (`YYYY-MM-DD`) flow, mood, and symptom logging kept completely independent from period boundaries.
-- **Cycle History:** Reverse-chronological read-only overview of logged periods, cycle intervals, and explicitly logged daily flow counts.
-- **Insights:** Data-driven cycle statistics (average cycle length using up to 6 completed cycles, duration trends, flow distribution, symptom & mood frequency) with honest sample sizes and insufficient-history states.
-- **My Profile & Preferences:** Optional display name, height/weight (strictly excluded from cycle/ovulation math), usual cycle/period defaults, regularity, and a toggle to show/hide estimated ovulation windows.
-- **Local-First Persistence & Hardened Backups (Schema `v4`):**
-  - Safe `v1` → `v4` runtime migrations without fabricating historical flow or period end dates.
-  - Write-lock protection over corrupted/unsupported localStorage payloads with raw recovery copy download.
-  - **Download my backup / Restore my backup:** Friendly non-technical UI wrapping portable JSON backup files with schema verification, skipped-record preview, and explicit full-replacement confirmation.
-- **Collapsible Sidebar + Floating Ask AI:**
-  - Desktop fixed left vertical rail (`220px` expanded / `68px` collapsed with tooltips) and mobile hamburger drawer.
-  - Persistent bottom-right pill-shaped **Ask AI** button (with dismissible first-time tooltip) opening a right-side slide-over chat panel (`100dvh` on mobile, `420px` on desktop) that preserves draft, scroll, status, history, and permissions across navigation.
-  - **Consent-gated context sharing:** Three independent opt-in permissions (Period history, Daily logs, Profile & preferences), all **OFF by default**, enforced on both client and server.
-  - **Provider-independent backend:** Supports Google Gemini, OpenAI-compatible APIs (OpenAI, Groq, OpenRouter, Together, local Ollama/vLLM), or an honest unconfigured mode (`503 PROVIDER_NOT_CONFIGURED`).
+- **Unified Period Logging (`Log Period`):** Single inline tick/untick calendar selection flow with pre-ticked saved dates, diff preview, and explicit confirmation before changing or removing saved periods.
+- **Interactive Monthly Calendar & Daily Check-Ins:** Month navigation, `Today` jump, arrow-key roving focus, start/end/ongoing highlights, daily flow indicators (explicit `No bleeding` vs unlogged), mood & symptom markers, and optional estimated ovulation/fertile windows.
+- **Cycle History & Insights:** Reverse-chronological period history and honest data-driven charts (`Recorded cycle length` when 1 completed cycle exists; `Avg Cycle Length` across up to 6 cycles when multiple exist; untouched `Low confidence` badge for early estimates).
+- **Optional Skippable Welcome Tour:** 6-step onboarding modal introducing HerSpace, period logging, honest estimates, daily check-ins, **Ask AI**, and privacy — never forcing sensitive health data upfront.
+- **Real Cloud Accounts & Multi-Device Sync (Supabase):**
+  - Login, Registration (with privacy consent & password confirmation), Forgot Password, and Recovery Reset screens.
+  - Database-enforced **Row-Level Security (`auth.uid() = user_id`)** across every table.
+  - **Safe Local → Cloud Migration:** Detects existing browser records, validates them, uploads idempotently (`UNIQUE` constraints + upserts), never duplicates on retry, and **never** deletes local data if migration fails.
+  - **Device-Only Mode:** When Supabase env vars aren't configured, HerSpace runs honestly in private local-first mode — no fake login or simulated sync.
+- **Account Deletion (`DELETE /api/account`):** Two-step typed `DELETE` confirmation; backend verifies the caller's Supabase JWT server-side (never trusting a client-supplied `userId`) and deletes the user via Admin API with cascading table cleanup.
+- **Download my backup / Restore my backup:** Friendly non-technical UI wrapping portable JSON backup files with schema `v1` → `v4` migration, validation preview, and full-replacement confirmation.
+- **Collapsible Sidebar + Floating Ask AI:** Fixed `220px ↔ 68px` sticky-flex desktop rail, centered mobile header, pill-shaped bottom-right **Ask AI** button with dismissible first-time tooltip, and persistent slide-over chat drawer. All 3 context permissions default **OFF**.
 
 ---
 
@@ -36,183 +33,154 @@ A privacy-first, full-stack women's wellness & cycle tracking web application bu
 | --- | --- |
 | **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`) |
 | **Backend API** | Node.js built-in `node:http` + TypeScript (zero runtime dependencies) |
-| **Shared Engine** | TypeScript package (`@period-tracker/shared`) — timezone-safe `YYYY-MM-DD` utilities & cycle math |
-| **Persistence** | Browser `localStorage` (schema `v4` tracker data; isolated `period-tracker-companion-v1` chat key) |
-| **Testing** | Node.js built-in test runner (`node:test` + `node:assert/strict`) across all three workspaces |
+| **Shared Engine** | TypeScript package (`@period-tracker/shared`) — timezone-safe `YYYY-MM-DD` date & cycle math |
+| **Auth & Cloud DB** | Supabase Auth + PostgreSQL with Row-Level Security (optional; graceful local-first fallback) |
+| **Testing** | Node.js built-in test runner (`node:test` + `node:assert/strict`) across all 3 workspaces |
 | **Monorepo** | npm workspaces (`apps/web`, `apps/api`, `packages/shared`) |
 
 ---
 
-## Architecture Overview
+## Architecture Diagram
 
 ```mermaid
 flowchart LR
-  subgraph Browser["apps/web (React + Vite)"]
+  subgraph Web["apps/web (React + Vite + Tailwind v4)"]
     UI["Dashboard · History · Insights · Profile · Settings"]
-    Float["FloatingAICompanion\n(slide-over drawer)"]
-    Ctx["companionContext.ts\n(client consent filter)"]
-    Store["storage.ts (schema v4)\ncompanionStorage.ts"]
+    AuthUI["AuthView · WelcomeTourModal"]
+    AskAI["Floating Ask AI Pill & Drawer"]
+    Local["localStorage\n(schema v4 + isolated chat key)"]
+    CloudClient["supabaseClient.ts · cloudSync.ts · cloudMigration.ts"]
   end
 
   subgraph Shared["packages/shared"]
     Engine["dateUtils.ts · cycleEngine.ts"]
   end
 
-  subgraph API["apps/api (Node.js + TS)"]
-    HTTP["app.ts\nCORS · RateLimit · Validation · Security Headers"]
-    Filter["contextFilter.ts\n(defense-in-depth)"]
-    Safety["safety.ts\nred-flag detection + prompt"]
-    Prov["providers/\nGemini · OpenAI-compatible · Unconfigured"]
+  subgraph API["apps/api (Node HTTP + TS)"]
+    Server["app.ts (CORS · RateLimit · Security Headers)"]
+    AuthVerify["supabaseAuth.ts\n(JWT verification + Admin delete)"]
+    Filter["contextFilter.ts · safety.ts"]
+    Providers["providers/ (Gemini · OpenAI-compatible · Unconfigured)"]
   end
 
-  External["External AI Provider\n(optional, server-side key only)"]
+  subgraph Supa["Supabase (PostgreSQL + Auth)"]
+    SupaAuth["Supabase Auth\n(passwords · JWT · reset emails)"]
+    RLS["RLS-protected tables:\nprofiles · period_records · daily_logs · ai_permissions"]
+  end
+
+  AI["External AI Provider\n(server-side key only)"]
 
   UI --> Engine
-  UI --> Store
-  Float --> Ctx
-  Float --> Store
-  Ctx -->|"POST /api/companion/chat\n(Vite /api proxy in dev)"| HTTP
-  HTTP --> Filter --> Safety --> Prov --> External
-  HTTP --> Shared
-```
-
-### Repository Structure
-
-```text
-period-tracker/
-├── apps/
-│   ├── api/                         # Zero-dependency Node HTTP + TS API
-│   │   ├── .env.example             # Server environment template
-│   │   └── src/
-│   │       ├── app.ts               # Routing, CORS, security headers, 413/415/429
-│   │       ├── config.ts            # Env parsing & HTTPS base-URL validation
-│   │       ├── contextFilter.ts     # Defense-in-depth server consent filter
-│   │       ├── rateLimit.ts         # Fixed-window IP limiter with bucket sweep
-│   │       ├── safety.ts            # Red-flag/crisis detector & system prompt
-│   │       ├── server.ts            # Startup, error hook & graceful shutdown
-│   │       ├── validation.ts        # Strict runtime payload validation
-│   │       ├── providers/           # Gemini, OpenAI-compatible, Unconfigured
-│   │       └── __tests__/           # Unit + HTTP integration tests
-│   └── web/                         # React 19 + Vite + Tailwind v4 frontend
-│       └── src/
-│           ├── components/
-│           │   ├── calendar/        # Expanded Dashboard CalendarView
-│           │   ├── companion/       # FloatingAICompanion + AICompanionView
-│           │   ├── dashboard/       # CycleOverviewCard, PeriodCalendar, SymptomLogger
-│           │   ├── history/         # Read-only CycleHistoryView
-│           │   ├── insights/        # Accessible charts & stats
-│           │   ├── layout/          # Collapsible Sidebar + DashboardHeader
-│           │   ├── onboarding/      # Optional CycleSetupModal
-│           │   ├── settings/        # DataBackupCard, MyProfileCard, PrivacySettingsCard
-│           │   └── ui/              # Card, Badge, Icons, hand-drawn Botanicals
-│           ├── hooks/               # useDialogFocus, useInlineConfirmFocus
-│           └── lib/                 # storage, periodSelection, insights, companion*
-└── packages/
-    └── shared/                      # @period-tracker/shared (date utils & cycle math)
-        └── src/
-            ├── dateUtils.ts
-            ├── cycleEngine.ts
-            ├── types.ts
-            └── __tests__/
+  UI --> Local
+  AuthUI --> CloudClient --> SupaAuth
+  CloudClient -->|"JWT Bearer"| RLS
+  AskAI -->|"POST /api/companion/chat"| Server
+  UI -->|"DELETE /api/account (JWT)"| Server
+  Server --> AuthVerify --> SupaAuth
+  Server --> Filter --> Providers --> AI
 ```
 
 ---
 
-## Getting Started
+## Database Schema (Supabase PostgreSQL)
+
+Migration SQL: [`supabase/migrations/001_initial_herspace_schema.sql`](supabase/migrations/001_initial_herspace_schema.sql)
+
+| Table | Primary / Unique Keys | Purpose |
+| --- | --- | --- |
+| `public.profiles` | PK `user_id` → `auth.users` | Display name, optional height/weight (never used in cycle math), cycle defaults, regularity, ovulation visibility |
+| `public.period_records` | PK `id`, `UNIQUE (user_id, start_date)` | Period start/end dates & read-only `legacy_overall_flow` (prevents duplicates on retry) |
+| `public.daily_logs` | PK `(user_id, log_date)` | Explicit daily flow (`'none'` vs SQL `NULL`), mood & symptoms array |
+| `public.ai_permissions` | PK `user_id` | 3 independent opt-in **Ask AI** flags (all default `false`) |
+
+Every table has `ENABLE ROW LEVEL SECURITY` with `SELECT`/`INSERT`/`UPDATE`/`DELETE` policies enforcing `auth.uid() = user_id`, plus `ON DELETE CASCADE` linked to `auth.users(id)`.
+
+---
+
+## Local Setup Guide
 
 ### Prerequisites
 
-- **Node.js 22+** (tested on Node 24 — uses native `node:test` and `--env-file-if-exists`)
+- **Node.js 22+** (tested on Node 24)
 - **npm 10+**
 
-### 1. Install dependencies
+### 1. Install & build shared engine
 
 ```bash
 npm install
-```
-
-### 2. Build the shared package (first time)
-
-```bash
 npm --workspace=@period-tracker/shared run build
 ```
 
-### 3. Configure the backend (optional for core tracking; required for live AI replies)
+### 2. Configure environment variables (optional for core local-first tracking)
 
 ```bash
 cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
 ```
 
-Edit `apps/api/.env` locally (never commit it):
+#### `apps/api/.env` (server-side ONLY — never commit)
+- `AI_PROVIDER=gemini` (recommended free tier; default `gemini-2.5-flash`) or `openai-compatible` (or `none`).
+- `AI_API_KEY=` — provider API key (never exposed to browser).
+- `SUPABASE_URL=`, `SUPABASE_ANON_KEY=`, `SUPABASE_SERVICE_ROLE_KEY=` — required only for server-side JWT verification & `DELETE /api/account`.
 
-```env
-PORT=3001
-ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-AI_PROVIDER=gemini          # none | gemini | openai-compatible
-AI_API_KEY=your_api_key_here
-AI_MODEL=                   # optional (defaults: gemini-2.5-flash | gpt-4o-mini)
-AI_BASE_URL=                # optional, OpenAI-compatible only (https:// required; http:// only for localhost)
-AI_TIMEOUT_MS=20000
-RATE_LIMIT_MAX_REQUESTS=20
-RATE_LIMIT_WINDOW_MS=60000
-```
+#### `apps/web/.env` (public browser config — never put secrets here!)
+- `VITE_SUPABASE_URL=` — your Supabase project URL (`https://...supabase.co`).
+- `VITE_SUPABASE_ANON_KEY=` — your Supabase anon/publishable key (safe with RLS enabled).
+- `VITE_API_BASE_URL=` — leave empty in dev (Vite proxies `/api` → `http://localhost:3001`).
 
-> **Provider recommendation:** For a student/solo portfolio project, **Google Gemini** (`AI_PROVIDER=gemini`, default `gemini-2.5-flash`) is the easiest starting point because of its simple API key setup and generous free tier. For zero external data egress during development, point `AI_PROVIDER=openai-compatible` at a local **Ollama** endpoint (`AI_BASE_URL=http://localhost:11434/v1`).
+### 3. Set up Supabase (when enabling cloud accounts)
+
+1. Create a free project at https://supabase.com.
+2. Open **SQL Editor** and run `supabase/migrations/001_initial_herspace_schema.sql`.
+3. Under **Authentication → URL Configuration**, add your local dev URL (`http://localhost:5173`) and production URL to Redirect URLs (needed for email confirmation & password reset links).
+4. Copy **Project URL** + **anon key** into `apps/web/.env` and `apps/api/.env`, and **service_role key** strictly into `apps/api/.env` only.
 
 ### 4. Run both servers
 
-In **Terminal 1** (Backend API on `http://localhost:3001`):
-
 ```bash
+# Terminal 1 — Backend API (http://localhost:3001)
 npm --workspace=@period-tracker/api run dev
-```
 
-In **Terminal 2** (Frontend Vite dev server on `http://localhost:5173`, proxying `/api` → `:3001`):
-
-```bash
+# Terminal 2 — Frontend Vite dev server (http://localhost:5173)
 npm --workspace=web run dev
 ```
 
-The tracker works fully offline/local-first without an AI key; **Ask AI** honestly shows **Not configured** (`503 PROVIDER_NOT_CONFIGURED`) until a provider key is set in `apps/api/.env`.
-
 ---
 
-## Testing & Quality Checks
+## Testing & Verification
 
 ```bash
-# Shared cycle engine & date utilities
 npm --workspace=@period-tracker/shared test
-
-# API validation, consent filter, safety, provider adapters & HTTP integration
 npm --workspace=@period-tracker/api test
-
-# Frontend storage/migration, backup safety, context filtering & nav tests
 npm --workspace=web test
-
-# Production build & linting
 npm --workspace=web run build
 npm --workspace=web run lint
 ```
 
 ---
 
-## Privacy & Security Model
+## Deployment Checklist
 
-- **Local-first, no silent cloud sync:** Period records, daily check-ins, and profile preferences live strictly in your browser (`localStorage`, key `period-tracker-data`, schema `v4`). Data is **not** encrypted at rest in `localStorage` — users are informed clearly in Settings and can export/erase data anytime.
-- **Isolated AI chat storage:** Companion history and permission toggles live under a separate key (`period-tracker-companion-v1`, capped at 60 messages) so clearing chat never touches period records.
-- **Dual-layer opt-in consent:** All three context permissions default to `false`. Disallowed categories are omitted by `companionContext.ts` on the client **and** stripped again by `contextFilter.ts` on the server before reaching the system prompt.
-- **Zero frontend secrets:** API keys live strictly in `apps/api/.env`, are sent via headers (`x-goog-api-key` or `Authorization: Bearer`), and are never logged or returned in error responses.
-- **Transport & HTTP hardening:** `ALLOWED_ORIGINS` exact allowlist (wildcard `*` ignored), `Content-Type: application/json` enforcement (`415`), `32 KB` body limit (`413`), per-IP rate limiting with expired-bucket sweep (`429`), provider request timeouts (`504`), HTTPS enforcement for remote `AI_BASE_URL` values, and security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Resource-Policy`, `Referrer-Policy`, `Cache-Control: no-store`).
-- **Medical safety guardrails:** Keyword detection flags urgent bleeding, crisis, or emergency language with an immediate care notice — even when the AI provider is unconfigured (`503`).
-- **External requests disclosure:** Typography uses Google Fonts (`Lora` and `DM Sans`) loaded by the browser.
+- **Frontend (`apps/web`):** Deploy to Vercel / Netlify / Cloudflare Pages (`npm --workspace=web run build`, output `apps/web/dist`). Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`.
+- **Backend (`apps/api`):** Deploy to Render / Railway / Fly.io (`npm --workspace=@period-tracker/shared run build && npm --workspace=@period-tracker/api run build`, start `npm --workspace=@period-tracker/api start`). Set `ALLOWED_ORIGINS` to your deployed frontend URL, `AI_PROVIDER`, `AI_API_KEY`, and Supabase server env vars.
+- **Database:** Hosted Supabase PostgreSQL with `001_initial_herspace_schema.sql` applied.
+
+---
+
+## Privacy & Security Notes
+
+- **Dual-layer Ask AI consent:** All 3 permissions start `false`; disallowed data is stripped on both client (`companionContext.ts`) and server (`contextFilter.ts`).
+- **Database-level isolation:** Supabase RLS enforces `auth.uid() = user_id` on every query.
+- **Honest encryption disclosure:** Browser `localStorage` and downloaded backup files are **unencrypted plain text**.
+- **No frontend secrets:** `AI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` stay strictly on `apps/api`.
+- **External font requests:** `Lora` and `DM Sans` load from Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`).
 
 ---
 
 ## Screenshots
 
-> Add desktop and mobile screenshots here once captured from your local browser (`docs/screenshots/`):
->
-> - Dashboard & unified `Log Period` calendar selection mode
-> - Collapsed vs expanded left sidebar
-> - Floating **Ask AI** pill button, first-time tooltip & slide-over chat drawer (desktop & mobile)
-> - Cycle History, Insights, My Profile & Settings (Backup/Restore)
+> Add captured desktop & mobile screenshots in `docs/screenshots/`:
+> - HerSpace Dashboard, Welcome Tour & Calendar
+> - Login, Registration & Password Reset screens
+> - Ask AI pill button, tooltip & slide-over drawer
+> - My Profile (Account & Sync), Insights & Download/Restore Backup
