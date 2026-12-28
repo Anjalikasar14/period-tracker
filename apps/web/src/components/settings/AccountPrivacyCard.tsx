@@ -14,6 +14,7 @@ type AccountPrivacyCardProps = {
   onSignOut: () => void
   onOpenWelcomeTour: () => void
   onOpenAskAI: () => void
+  onOpenFaqs?: () => void
   onDeleteAccount: () => Promise<{ ok: true } | { ok: false; message: string }>
 }
 
@@ -31,6 +32,7 @@ export function AccountPrivacyCard({
   onSignOut,
   onOpenWelcomeTour,
   onOpenAskAI,
+  onOpenFaqs,
   onDeleteAccount,
 }: AccountPrivacyCardProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
@@ -198,6 +200,15 @@ export function AccountPrivacyCard({
           >
             Take the welcome tour
           </button>
+          {onOpenFaqs && (
+            <button
+              type="button"
+              onClick={onOpenFaqs}
+              className="min-h-[40px] rounded-full border border-border-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800"
+            >
+              Browse FAQs
+            </button>
+          )}
         </div>
       </Card>
 

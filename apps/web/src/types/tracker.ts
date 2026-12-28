@@ -30,6 +30,7 @@ export type NavId =
   | 'insights'
   | 'profile'
   | 'settings'
+  | 'faqs'
 
 export type NavItem = {
   id: NavId

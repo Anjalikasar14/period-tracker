@@ -17,6 +17,7 @@ import {
   MAX_COMPANION_MESSAGES,
 } from '../../types/companion.ts'
 import { createDefaultCyclePreferences } from '../storage.ts'
+import { FAQ_CATEGORIES, filterFaqCategories } from '../../data/faqData.ts'
 import { NAV_ITEMS } from '../../data/mockData.ts'
 
 function createMockLocalStorage() {
@@ -283,7 +284,34 @@ describe('AI Period Companion frontend modules', () => {
         'insights',
         'profile',
         'settings',
+        'faqs',
       ])
+    })
+
+    it('includes all 4 FAQ categories (22 questions) and filters accurately by keyword and category', () => {
+      assert.deepEqual(
+        FAQ_CATEGORIES.map((c) => c.title),
+        ['About HerSpace', 'Period Tracking', 'Ask AI', 'Privacy and Data'],
+      )
+      const totalQuestions = FAQ_CATEGORIES.reduce(
+        (sum, category) => sum + category.items.length,
+        0,
+      )
+      assert.equal(totalQuestions, 22)
+
+      const backupMatches = filterFaqCategories(FAQ_CATEGORIES, 'backup')
+      assert.equal(backupMatches.length, 1)
+      assert.equal(backupMatches[0].id, 'privacy')
+      assert.ok(backupMatches[0].items.length >= 2)
+
+      const scoped = filterFaqCategories(FAQ_CATEGORIES, 'ovulation', 'ask-ai')
+      assert.equal(scoped.length, 1)
+      assert.equal(scoped[0].id, 'ask-ai')
+
+      assert.deepEqual(
+        filterFaqCategories(FAQ_CATEGORIES, 'zzznonexistentkeyword'),
+        [],
+      )
     })
 
     it('preserves messages and permissions across simulated panel close and reopen', () => {

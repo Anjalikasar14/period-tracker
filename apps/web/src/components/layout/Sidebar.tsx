@@ -6,6 +6,7 @@ import { LeafSprig, WhiteBlossom } from '../ui/Botanicals'
 import {
   CloseIcon,
   DashboardIcon,
+  HelpCircleIcon,
   HistoryIcon,
   InfoIcon,
   InsightsIcon,
@@ -39,6 +40,8 @@ function NavIcon({ id, className }: { id: NavId; className?: string }) {
       return <ProfileIcon className={className} />
     case 'settings':
       return <SettingsIcon className={className} />
+    case 'faqs':
+      return <HelpCircleIcon className={className} />
   }
 }
 

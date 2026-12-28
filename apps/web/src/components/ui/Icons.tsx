@@ -287,3 +287,22 @@ export function PanelLeftOpenIcon({ className = 'h-5 w-5' }: IconProps) {
     </svg>
   )
 }
+
+export function HelpCircleIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.5a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9" />
+      <path d="M12 17.3h.01" />
+    </svg>
+  )
+}

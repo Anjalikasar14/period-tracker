@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'insights', label: 'Insights' },
   { id: 'profile', label: 'My Profile' },
   { id: 'settings', label: 'Settings' },
+  { id: 'faqs', label: 'FAQs' },
 ]
 
 export const SAMPLE_PROFILE_NAME = 'Anjali'

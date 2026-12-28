@@ -11,6 +11,7 @@ import { AuthView } from './components/auth/AuthView'
 import { CalendarView } from './components/calendar/CalendarView'
 import { FloatingAICompanion } from './components/companion/FloatingAICompanion'
 import { CycleOverviewCard } from './components/dashboard/CycleOverviewCard'
+import { FaqView } from './components/faq/FaqView'
 import { CycleHistoryView } from './components/history/CycleHistoryView'
 import { InsightsView } from './components/insights/InsightsView'
 import { DashboardHeader } from './components/layout/DashboardHeader'
@@ -1343,9 +1344,12 @@ function App() {
                 onSignOut={() => void handleSignOut()}
                 onOpenWelcomeTour={() => setIsWelcomeTourOpen(true)}
                 onOpenAskAI={() => setIsCompanionOpen(true)}
+                onOpenFaqs={() => handleSelectNav('faqs')}
                 onDeleteAccount={handleDeleteAccount}
               />
             </div>
+          ) : activeNav === 'faqs' ? (
+            <FaqView onOpenAskAI={() => setIsCompanionOpen(true)} />
           ) : activeNav === 'settings' ? (
             <div className="space-y-6">
               <DataBackupCard
