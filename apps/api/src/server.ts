@@ -13,10 +13,10 @@ server.on('error', (error: NodeJS.ErrnoException) => {
   process.exitCode = 1
 })
 
-server.listen(config.port, () => {
+server.listen(config.port, config.host, () => {
   // Log only non-sensitive startup metadata — never log API keys or user data.
   console.log(
-    `[period-tracker-api] listening on http://localhost:${config.port} (provider=${provider.id}, configured=${provider.isConfigured})`,
+    `[period-tracker-api] listening on http://${config.host}:${config.port} (provider=${provider.id}, configured=${provider.isConfigured})`,
   )
 })
 

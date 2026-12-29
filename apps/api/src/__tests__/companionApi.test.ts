@@ -217,6 +217,28 @@ describe('apps/api companion modules', () => {
   })
 
   describe('provider config & adapters', () => {
+    it('binds to 0.0.0.0 by default, honors HOST/PORT, and normalizes ALLOWED_ORIGINS', () => {
+      const defaults = loadConfig({})
+      assert.equal(defaults.host, '0.0.0.0')
+      assert.equal(defaults.port, 3001)
+      assert.deepEqual(defaults.allowedOrigins, [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+      ])
+
+      const custom = loadConfig({
+        HOST: '127.0.0.1',
+        PORT: '10000',
+        ALLOWED_ORIGINS: ' https://herspace.vercel.app/ , https://www.herspace.app/// , * ,  ',
+      })
+      assert.equal(custom.host, '127.0.0.1')
+      assert.equal(custom.port, 10000)
+      assert.deepEqual(custom.allowedOrigins, [
+        'https://herspace.vercel.app',
+        'https://www.herspace.app',
+      ])
+    })
+
     it('rejects insecure remote http AI_BASE_URL and missing API keys honestly', () => {
       const insecure = loadConfig({
         AI_PROVIDER: 'openai-compatible',

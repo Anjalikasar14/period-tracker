@@ -1,6 +1,7 @@
 export type AIProviderName = 'none' | 'openai-compatible' | 'gemini'
 
 export type AppConfig = {
+  host: string
   port: number
   allowedOrigins: string[]
   provider: AIProviderName
@@ -88,7 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     'http://localhost:5173,http://127.0.0.1:5173'
   )
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter((origin) => origin.length > 0 && origin !== '*')
 
   const rawBaseUrl = (
@@ -105,6 +106,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     : { baseUrl: '', error: null }
 
   return {
+    host: env.HOST?.trim() || '0.0.0.0',
     port: parsePositiveInt(env.PORT, 3001),
     allowedOrigins,
     provider,
